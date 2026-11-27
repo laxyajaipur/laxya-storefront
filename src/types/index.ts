@@ -16,6 +16,7 @@ export type ProductCategory =
 
 export interface Product {
   id: string;
+  handle?: string;
   sku?: string;
   name: string;
   description: string;
@@ -26,6 +27,8 @@ export interface Product {
   sizes: string[];
   inStock: boolean;
   shopifyVariantMap?: Record<string, string>;
+  sizeAvailability?: Record<string, boolean>;
+  sizePrices?: Record<string, number>;
 }
 
 export interface CartItem {
@@ -81,4 +84,16 @@ export interface LookbookHotspot {
   x: number;
   y: number;
   label: string;
+}
+
+export interface HeroSlide {
+  src: string;
+  objectPosition: string;
+}
+
+export interface StorefrontMedia {
+  logoUrl: string;
+  heroSlides: HeroSlide[];
+  lookbookImageUrl: string;
+  categoryImages: Record<string, string>;
 }

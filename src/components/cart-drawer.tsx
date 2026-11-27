@@ -5,14 +5,15 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useCartStore } from "@/stores/cart-store";
 import { useCurrencyStore } from "@/stores/currency-store";
 import { useCartTotals } from "@/hooks/use-cart-totals";
-import { getProductById } from "@/data/products";
-import { formatPrice, CURRENCY_SYMBOLS } from "@/lib/currency";
+import { useCatalogProducts } from "@/components/catalog-provider";
+import { formatPrice, getProductPrice, CURRENCY_SYMBOLS } from "@/lib/currency";
 import { validatePromoCode } from "@/lib/promo-codes";
 import { buildShopifyCheckoutUrl, createShopifyCheckout } from "@/lib/shopify";
 import { Minus, Plus, Trash2, Tag, ShieldCheck, ShoppingBag, X, Loader2 } from "lucide-react";
 import Image from "next/image";
 
 export function CartDrawer() {
+  const products = useCatalogProducts();
   const isOpen = useCartStore((state) => state.isOpen);
   const closeCart = useCartStore((state) => state.closeCart);
   const openCheckout = useCartStore((state) => state.openCheckout);
@@ -128,7 +129,7 @@ export function CartDrawer() {
           ) : (
             <div className="divide-y divide-obsidian/5">
               {items.map((item, idx) => {
-                const product = getProductById(item.productId);
+                const product = products.find((p) => p.id === item.productId);
                 if (!product) return null;
 
                 return (
@@ -189,7 +190,7 @@ export function CartDrawer() {
 
                         {/* Converted Price display */}
                         <span className="text-xs font-semibold text-gold">
-                          {formatPrice(product.priceUSD * item.quantity, currency)}
+                          {formatPrice(getProductPrice(product, item.size) * item.quantity, currency)}
                         </span>
                       </div>
                     </div>

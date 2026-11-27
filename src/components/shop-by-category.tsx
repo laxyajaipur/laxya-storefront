@@ -2,6 +2,7 @@
 
 import React from "react";
 import Image from "next/image";
+import { useCatalogProducts, useStorefrontMedia } from "@/components/catalog-provider";
 import { useUIStore } from "@/stores/ui-store";
 import { ArrowRight } from "lucide-react";
 
@@ -45,7 +46,17 @@ const categoriesList: CategoryItem[] = [
 ];
 
 export function ShopByCategory() {
+  const products = useCatalogProducts();
+  const { categoryImages } = useStorefrontMedia();
   const setSelectedGalleryTab = useUIStore((state) => state.setSelectedGalleryTab);
+
+  const getCategoryImage = (categoryValue: string, fallbackSrc: string) => {
+    if (categoryImages[categoryValue]) return categoryImages[categoryValue];
+    const matchingProduct = products.find((p) =>
+      p.category.includes(categoryValue as never),
+    );
+    return matchingProduct?.images?.[0] || fallbackSrc;
+  };
 
   const handleCategoryClick = (categoryValue: string) => {
     setSelectedGalleryTab(categoryValue);
@@ -89,7 +100,7 @@ export function ShopByCategory() {
               {/* Aspect Ratio Image Container */}
               <div className="relative aspect-[3/4] w-full overflow-hidden">
                 <Image
-                  src={cat.image}
+                  src={getCategoryImage(cat.categoryValue, cat.image)}
                   alt={cat.name}
                   fill
                   className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"

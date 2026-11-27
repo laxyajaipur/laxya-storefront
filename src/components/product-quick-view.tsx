@@ -8,8 +8,8 @@ import { useUIStore } from "@/stores/ui-store";
 import { useCartStore } from "@/stores/cart-store";
 import { useCurrencyStore } from "@/stores/currency-store";
 import { useWishlistStore } from "@/stores/wishlist-store";
-import { getProductById } from "@/data/products";
-import { formatPrice } from "@/lib/currency";
+import { useCatalogProductById } from "@/components/catalog-provider";
+import { formatPrice, getProductPrice } from "@/lib/currency";
 import { Heart, ShoppingBag, Check, ChevronLeft, ChevronRight, Maximize2, X, ZoomIn } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
@@ -20,7 +20,7 @@ interface ProductQuickViewContentProps {
 }
 
 function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContentProps) {
-  const product = getProductById(productId);
+  const product = useCatalogProductById(productId);
 
   const addItem = useCartStore((state) => state.addItem);
   const openCart = useCartStore((state) => state.openCart);
@@ -28,7 +28,9 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
   const toggleWishlist = useWishlistStore((state) => state.toggleItem);
   const wishlistItems = useWishlistStore((state) => state.items);
 
-  const [selectedSize, setSelectedSize] = useState<string>(product?.sizes[0] || "");
+  const firstAvailableSize =
+    product?.sizes.find((s) => product.sizeAvailability?.[s] !== false) || product?.sizes[0] || "";
+  const [selectedSize, setSelectedSize] = useState<string>(firstAvailableSize);
   const [currentImageIndex, setCurrentImageIndex] = useState<number>(0);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [added, setAdded] = useState(false);
@@ -64,8 +66,11 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isFullscreen, product, currentImageIndex]);
 
+  const isSelectedSizeInStock =
+    product.inStock && (product.sizeAvailability?.[selectedSize] ?? true);
+
   const handleAddToCart = () => {
-    if (!selectedSize) return;
+    if (!selectedSize || !isSelectedSizeInStock) return;
     addItem(product.id, selectedSize);
     setAdded(true);
     setTimeout(() => {
@@ -205,7 +210,7 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
             </h2>
             
             <p className="mt-3 text-lg font-medium text-gold">
-              {formatPrice(product.priceUSD, currency)}
+              {formatPrice(getProductPrice(product, selectedSize), currency)}
             </p>
 
             <div className="my-5 h-px bg-obsidian/5" />
@@ -222,19 +227,26 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
                 <span className="text-obsidian/40 cursor-pointer hover:text-gold transition-colors">Size Guide</span>
               </div>
               <div className="flex flex-wrap gap-2">
-                {product.sizes.map((size) => (
-                  <button
-                    key={size}
-                    onClick={() => setSelectedSize(size)}
-                    className={`min-w-11 h-11 border text-xs uppercase transition-all flex items-center justify-center font-medium ${
-                      selectedSize === size
-                        ? "border-obsidian bg-obsidian text-white"
-                        : "border-obsidian/10 text-obsidian hover:border-obsidian"
-                    }`}
-                  >
-                    {size}
-                  </button>
-                ))}
+                {product.sizes.map((size) => {
+                  const sizeInStock = product.sizeAvailability?.[size] ?? product.inStock;
+                  return (
+                    <button
+                      key={size}
+                      onClick={() => sizeInStock && setSelectedSize(size)}
+                      disabled={!sizeInStock}
+                      title={sizeInStock ? `Size ${size}` : `Size ${size} — Out of Stock`}
+                      className={`min-w-11 h-11 px-3 border text-xs uppercase transition-all flex items-center justify-center font-medium ${
+                        !sizeInStock
+                          ? "border-obsidian/10 text-obsidian/30 line-through cursor-not-allowed bg-obsidian/5"
+                          : selectedSize === size
+                            ? "border-obsidian bg-obsidian text-white cursor-pointer"
+                            : "border-obsidian/10 text-obsidian hover:border-obsidian cursor-pointer"
+                      }`}
+                    >
+                      {size}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -245,14 +257,14 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
               <Button
                 variant="dark"
                 onClick={handleAddToCart}
-                disabled={!product.inStock || added}
+                disabled={!isSelectedSizeInStock || added}
                 className="flex-1 h-12 uppercase tracking-[0.2em]"
               >
                 {added ? (
                   <span className="flex items-center justify-center gap-2">
                     <Check className="h-4 w-4" /> Added to Cart
                   </span>
-                ) : product.inStock ? (
+                ) : isSelectedSizeInStock ? (
                   <span className="flex items-center justify-center gap-2">
                     <ShoppingBag className="h-4 w-4" /> Add to Cart
                   </span>

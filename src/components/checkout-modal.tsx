@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { useCartStore } from "@/stores/cart-store";
 import { useCurrencyStore } from "@/stores/currency-store";
 import { useCartTotals } from "@/hooks/use-cart-totals";
-import { getProductById } from "@/data/products";
-import { formatPrice } from "@/lib/currency";
+import { useCatalogProducts } from "@/components/catalog-provider";
+import { formatPrice, getProductPrice } from "@/lib/currency";
 import { buildShopifyCheckoutUrl } from "@/lib/shopify";
 import {
   CreditCard,
@@ -24,6 +24,7 @@ import type { ShippingAddress, CheckoutPayload, OrderReceipt, PaymentProvider } 
 import Image from "next/image";
 
 export function CheckoutModal() {
+  const products = useCatalogProducts();
   const isCheckoutOpen = useCartStore((state) => state.isCheckoutOpen);
   const closeCheckout = useCartStore((state) => state.closeCheckout);
   const items = useCartStore((state) => state.items);
@@ -513,7 +514,7 @@ For concierge support, please reach out to concierge@laxya.co
               ) : (
                 <div className="space-y-4 max-h-[260px] overflow-y-auto pr-1">
                   {items.map((item, idx) => {
-                    const product = getProductById(item.productId);
+                    const product = products.find((p) => p.id === item.productId);
                     if (!product) return null;
 
                     return (
@@ -534,7 +535,7 @@ For concierge support, please reach out to concierge@laxya.co
                           </p>
                         </div>
                         <span className="font-semibold text-gold">
-                          {formatPrice(product.priceUSD * item.quantity, currency)}
+                          {formatPrice(getProductPrice(product, item.size) * item.quantity, currency)}
                         </span>
                       </div>
                     );

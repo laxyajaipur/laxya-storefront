@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { products } from "@/data/products";
+import { getSyncedProducts } from "@/lib/shopify-server";
 import { validatePromoCode } from "@/lib/promo-codes";
-import { convertFromUSD, FREE_SHIPPING_THRESHOLD_USD } from "@/lib/currency";
+import { convertFromUSD, FREE_SHIPPING_THRESHOLD_USD, getProductPrice } from "@/lib/currency";
 import type { CheckoutPayload, OrderReceipt } from "@/types";
 
 export async function POST(request: Request) {
@@ -24,6 +24,8 @@ export async function POST(request: Request) {
       );
     }
 
+    const products = await getSyncedProducts();
+
     // 2. Compute pricing details (matching frontend useCartTotals)
     let subtotalUSD = 0;
     const itemsReceipt: OrderReceipt["items"] = [];
@@ -37,10 +39,11 @@ export async function POST(request: Request) {
         );
       }
 
-      const itemSubtotalUSD = product.priceUSD * item.quantity;
+      const unitPriceBase = getProductPrice(product, item.size);
+      const itemSubtotalUSD = unitPriceBase * item.quantity;
       subtotalUSD += itemSubtotalUSD;
 
-      const unitPriceConverted = convertFromUSD(product.priceUSD, currency);
+      const unitPriceConverted = convertFromUSD(unitPriceBase, currency);
       const lineTotalConverted = convertFromUSD(itemSubtotalUSD, currency);
 
       itemsReceipt.push({

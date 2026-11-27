@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Geist } from "next/font/google";
+import { CatalogProvider } from "@/components/catalog-provider";
+import { getSyncedProducts, getSyncedStorefrontMedia } from "@/lib/shopify-server";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -24,17 +26,26 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const [products, media] = await Promise.all([
+    getSyncedProducts(),
+    getSyncedStorefrontMedia(),
+  ]);
+
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${cormorant.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col font-sans">{children}</body>
+      <body className="flex min-h-full flex-col font-sans">
+        <CatalogProvider initialProducts={products} initialMedia={media}>
+          {children}
+        </CatalogProvider>
+      </body>
     </html>
   );
 }

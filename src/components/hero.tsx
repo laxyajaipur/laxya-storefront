@@ -3,20 +3,22 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { heroImages, heroSlides } from "@/data/products";
+import { useStorefrontMedia } from "@/components/catalog-provider";
 import { useUIStore } from "@/stores/ui-store";
 import Image from "next/image";
 
 export function Hero() {
+  const { heroSlides } = useStorefrontMedia();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const setSelectedGalleryTab = useUIStore((state) => state.setSelectedGalleryTab);
 
   useEffect(() => {
+    if (heroSlides.length <= 1) return;
     const timer = setInterval(() => {
-      setCurrentImageIndex((prevIndex) => (prevIndex + 1) % heroImages.length);
+      setCurrentImageIndex((prevIndex) => (prevIndex + 1) % heroSlides.length);
     }, 6000);
     return () => clearInterval(timer);
-  }, []);
+  }, [heroSlides.length]);
 
   const scrollToSection = (id: string) => {
     const element = document.getElementById(id);
@@ -34,7 +36,8 @@ export function Hero() {
     }
   };
 
-  const currentSlide = heroSlides[currentImageIndex] || { src: heroImages[currentImageIndex], objectPosition: "object-center" };
+  const safeIndex = heroSlides.length > 0 ? currentImageIndex % heroSlides.length : 0;
+  const currentSlide = heroSlides[safeIndex] || { src: "/products/banners/bannerImg1.JPG", objectPosition: "object-center" };
 
   return (
     <section className="relative h-[92vh] w-full overflow-hidden bg-alabaster">
@@ -128,12 +131,12 @@ export function Hero() {
 
       {/* Slide Indicators / Dots */}
       <div className="absolute bottom-8 right-6 z-10 flex gap-2 md:right-12">
-        {heroImages.map((_, index) => (
+        {heroSlides.map((_, index) => (
           <button
             key={index}
             onClick={() => setCurrentImageIndex(index)}
             className={`h-1.5 transition-all duration-500 rounded-full cursor-pointer ${
-              index === currentImageIndex ? "w-6 bg-gold" : "w-1.5 bg-obsidian/20 hover:bg-obsidian/45"
+              index === safeIndex ? "w-6 bg-gold" : "w-1.5 bg-obsidian/20 hover:bg-obsidian/45"
             }`}
             aria-label={`Go to slide ${index + 1}`}
           />

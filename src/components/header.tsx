@@ -8,9 +8,11 @@ import { useCartStore, getCartItemCount } from "@/stores/cart-store";
 import { useWishlistStore } from "@/stores/wishlist-store";
 import { useUIStore } from "@/stores/ui-store";
 
-import { products } from "@/data/products";
+import { useCatalogProducts, useStorefrontMedia } from "@/components/catalog-provider";
 
 export function Header() {
+  const products = useCatalogProducts();
+  const { logoUrl } = useStorefrontMedia();
   const router = useRouter();
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
@@ -131,7 +133,7 @@ export function Header() {
             onClick={handleHomeClick}
           >
             <Image
-              src="/laxya-logo-transparent.png"
+              src={logoUrl}
               alt="LAXYA."
               width={120}
               height={38}
@@ -264,7 +266,7 @@ export function Header() {
           <div>
             <div className="flex items-center justify-between border-b border-obsidian/5 pb-4">
               <Image
-                src="/laxya-logo-transparent.png"
+                src={logoUrl}
                 alt="LAXYA."
                 width={100}
                 height={32}

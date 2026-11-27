@@ -7,6 +7,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { Check, Mail, Phone, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useStorefrontMedia } from "@/components/catalog-provider";
 
 function InstagramIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -28,6 +29,7 @@ function InstagramIcon(props: React.SVGProps<SVGSVGElement>) {
 }
 
 export function Footer() {
+  const { logoUrl } = useStorefrontMedia();
   const router = useRouter();
   const pathname = usePathname();
   const [email, setEmail] = useState("");
@@ -108,7 +110,7 @@ export function Footer() {
           <div className="md:col-span-4">
             <div onClick={handleLogoClick} className="cursor-pointer inline-block">
               <Image
-                src="/laxya-logo-transparent.png"
+                src={logoUrl}
                 alt="LAXYA."
                 width={120}
                 height={38}

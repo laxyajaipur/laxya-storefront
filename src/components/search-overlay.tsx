@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Search, X, ArrowRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUIStore } from "@/stores/ui-store";
-import { products } from "@/data/products";
+import { useCatalogProducts } from "@/components/catalog-provider";
 import { useCurrencyStore } from "@/stores/currency-store";
 import { formatPrice } from "@/lib/currency";
 import Image from "next/image";
@@ -14,6 +14,7 @@ interface SearchOverlayContentProps {
 }
 
 function SearchOverlayContent({ onClose }: SearchOverlayContentProps) {
+  const products = useCatalogProducts();
   const openQuickView = useUIStore((state) => state.openQuickView);
   const currency = useCurrencyStore((state) => state.currency);
 

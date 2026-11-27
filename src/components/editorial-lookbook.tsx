@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { lookbookImage, lookbookHotspots, getProductById } from "@/data/products";
+import { lookbookHotspots } from "@/data/products";
+import { useCatalogProducts, useStorefrontMedia } from "@/components/catalog-provider";
 import { useCurrencyStore } from "@/stores/currency-store";
 import { useUIStore } from "@/stores/ui-store";
 import { formatPrice } from "@/lib/currency";
@@ -10,6 +11,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 
 export function EditorialLookbook() {
+  const products = useCatalogProducts();
+  const { lookbookImageUrl } = useStorefrontMedia();
   const currency = useCurrencyStore((state) => state.currency);
   const openQuickView = useUIStore((state) => state.openQuickView);
   const [activeHotspotId, setActiveHotspotId] = useState<string | null>(null);
@@ -38,7 +41,7 @@ export function EditorialLookbook() {
         {/* Lookbook Hotspot Container */}
         <div className="relative mx-auto aspect-[3/4] md:aspect-[4/3] w-full max-w-3xl overflow-hidden bg-white shadow-2xl border border-obsidian/10 rounded-sm">
           <Image
-            src={lookbookImage}
+            src={lookbookImageUrl}
             alt="Laxya Editorial Lookbook"
             fill
             priority
@@ -48,7 +51,7 @@ export function EditorialLookbook() {
 
           {/* Hotspots Mapping */}
           {lookbookHotspots.map((hotspot) => {
-            const product = getProductById(hotspot.productId);
+            const product = products.find((p) => p.id === hotspot.productId);
             if (!product) return null;
 
             const isHovered = activeHotspotId === hotspot.id;

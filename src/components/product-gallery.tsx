@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { products } from "@/data/products";
+import { useCatalogProducts } from "@/components/catalog-provider";
 import { useCurrencyStore } from "@/stores/currency-store";
 import { useWishlistStore } from "@/stores/wishlist-store";
 import { useUIStore } from "@/stores/ui-store";
@@ -13,12 +13,14 @@ import Image from "next/image";
 import type { ProductCategory, Product } from "@/types";
 
 export function ProductGallery() {
+  const products = useCatalogProducts();
   const selectedGalleryTab = useUIStore((state) => state.selectedGalleryTab);
   const setSelectedGalleryTab = useUIStore((state) => state.setSelectedGalleryTab);
   const openQuickView = useUIStore((state) => state.openQuickView);
 
   const [activeTab, setActiveTab] = useState<string>(selectedGalleryTab || "all");
   const [isTabLoading, setIsTabLoading] = useState<boolean>(false);
+  const [hoveredProductId, setHoveredProductId] = useState<string | null>(null);
   const currency = useCurrencyStore((state) => state.currency);
   const toggleWishlist = useWishlistStore((state) => state.toggleItem);
   const wishlistItems = useWishlistStore((state) => state.items);
@@ -175,6 +177,8 @@ export function ProductGallery() {
                           <div
                             className="relative aspect-[3/4] w-full overflow-hidden bg-white border border-transparent transition-all duration-500 hover:border-gold/30 hover:shadow-lg cursor-pointer"
                             onClick={() => openQuickView(product.id)}
+                            onMouseEnter={() => setHoveredProductId(product.id)}
+                            onMouseLeave={() => setHoveredProductId(null)}
                           >
                             {/* Image Hover Swap */}
                             <div className="absolute inset-0">
@@ -183,26 +187,36 @@ export function ProductGallery() {
                                 src={product.images[0]}
                                 alt={product.name}
                                 fill
-                                className="object-cover transition-transform duration-700 group-hover:scale-105 group-hover:opacity-0"
+                                className={`object-cover transition-transform duration-700 group-hover:scale-105 ${
+                                  product.images[1] ? "group-hover:opacity-0" : ""
+                                }`}
                                 sizes="(max-width: 768px) 50vw, 25vw"
                               />
-                              {/* Hover Alternate Image */}
-                              <Image
-                                src={product.images[1] || product.images[0]}
-                                alt={`${product.name} detail view`}
-                                fill
-                                className="object-cover absolute inset-0 opacity-0 transition-all duration-700 scale-102 group-hover:scale-105 group-hover:opacity-100"
-                                sizes="(max-width: 768px) 50vw, 25vw"
-                              />
+                              {/* Hover Alternate Image (mounted on demand to halve initial image loads) */}
+                              {product.images[1] && hoveredProductId === product.id && (
+                                <Image
+                                  src={product.images[1]}
+                                  alt={`${product.name} detail view`}
+                                  fill
+                                  className="object-cover absolute inset-0 opacity-0 transition-all duration-700 scale-102 group-hover:scale-105 group-hover:opacity-100"
+                                  sizes="(max-width: 768px) 50vw, 25vw"
+                                />
+                              )}
                             </div>
 
                             {/* Top Actions: Badges & Wishlist */}
                             <div className="absolute left-3 top-3 right-3 z-10 flex items-center justify-between pointer-events-none">
-                              <div>
-                                {product.badge && (
-                                  <span className="inline-block bg-white/90 backdrop-blur-sm px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.15em] text-gold border border-gold/10">
-                                    {product.badge}
+                              <div className="flex items-center gap-1.5">
+                                {!product.inStock ? (
+                                  <span className="inline-block bg-obsidian/90 backdrop-blur-sm px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.15em] text-white">
+                                    Sold Out
                                   </span>
+                                ) : (
+                                  product.badge && (
+                                    <span className="inline-block bg-white/90 backdrop-blur-sm px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.15em] text-gold border border-gold/10">
+                                      {product.badge}
+                                    </span>
+                                  )
                                 )}
                               </div>
                               <button

@@ -1,22 +1,24 @@
 "use client";
 
-import { getProductById } from "@/data/products";
+import { useCatalogProducts } from "@/components/catalog-provider";
 import {
   convertFromUSD,
   FREE_SHIPPING_THRESHOLD_USD,
+  getProductPrice,
 } from "@/lib/currency";
 import { useCartStore } from "@/stores/cart-store";
 import { useCurrencyStore } from "@/stores/currency-store";
 
 export function useCartTotals() {
+  const products = useCatalogProducts();
   const items = useCartStore((state) => state.items);
   const discountPercent = useCartStore((state) => state.discountPercent);
   const currency = useCurrencyStore((state) => state.currency);
 
   const subtotalUSD = items.reduce((total, item) => {
-    const product = getProductById(item.productId);
+    const product = products.find((p) => p.id === item.productId);
     if (!product) return total;
-    return total + product.priceUSD * item.quantity;
+    return total + getProductPrice(product, item.size) * item.quantity;
   }, 0);
 
   const discountUSD = subtotalUSD * (discountPercent / 100);

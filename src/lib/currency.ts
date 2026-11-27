@@ -1,4 +1,4 @@
-import type { Currency } from "@/types";
+import type { Currency, Product } from "@/types";
 
 export const CURRENCY_SYMBOLS: Record<Currency, string> = {
   USD: "$",
@@ -29,4 +29,14 @@ export function formatPrice(amountUSD: number, currency: Currency): string {
   }
 
   return `${symbol}${converted.toFixed(2)}`;
+}
+
+export function getProductPrice(product: Product, size?: string): number {
+  if (size && product.sizePrices) {
+    const exact = product.sizePrices[size] ?? product.sizePrices[size.toUpperCase()];
+    if (typeof exact === "number" && exact > 0) {
+      return exact;
+    }
+  }
+  return product.priceUSD;
 }
