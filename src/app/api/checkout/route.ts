@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { getSyncedProducts } from "@/lib/shopify-server";
 import { validatePromoCode } from "@/lib/promo-codes";
-import { convertFromUSD, FREE_SHIPPING_THRESHOLD_USD, getProductPrice } from "@/lib/currency";
+import {
+  convertFromUSD,
+  FREE_SHIPPING_THRESHOLD_USD,
+  STANDARD_SHIPPING_RATE_INR,
+  getProductPrice,
+} from "@/lib/currency";
 import type { CheckoutPayload, OrderReceipt } from "@/types";
 
 export async function POST(request: Request) {
@@ -66,9 +71,11 @@ export async function POST(request: Request) {
 
     const discountUSD = subtotalUSD * (discountPercent / 100);
     const taxableUSD = subtotalUSD - discountUSD;
-    const taxUSD = taxableUSD * 0.08;
+    const taxUSD = 0;
     const shippingUSD =
-      subtotalUSD >= FREE_SHIPPING_THRESHOLD_USD || subtotalUSD === 0 ? 0 : 12;
+      subtotalUSD >= FREE_SHIPPING_THRESHOLD_USD || subtotalUSD === 0
+        ? 0
+        : STANDARD_SHIPPING_RATE_INR;
     const totalUSD = taxableUSD + taxUSD + shippingUSD;
 
     // Convert values to target currency

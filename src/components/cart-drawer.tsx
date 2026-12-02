@@ -8,7 +8,7 @@ import { useCartTotals } from "@/hooks/use-cart-totals";
 import { useCatalogProducts } from "@/components/catalog-provider";
 import { formatPrice, getProductPrice, CURRENCY_SYMBOLS } from "@/lib/currency";
 import { validatePromoCode } from "@/lib/promo-codes";
-import { buildShopifyCheckoutUrl, createShopifyCheckout } from "@/lib/shopify";
+import { buildShopifyCheckoutUrl, createShopifyCheckoutSession } from "@/lib/shopify";
 import { Minus, Plus, Trash2, Tag, ShieldCheck, ShoppingBag, X, Loader2 } from "lucide-react";
 import Image from "next/image";
 
@@ -24,6 +24,7 @@ export function CartDrawer() {
   const discountPercent = useCartStore((state) => state.discountPercent);
   const applyPromo = useCartStore((state) => state.applyPromo);
   const clearPromo = useCartStore((state) => state.clearPromo);
+  const setShopifyCartId = useCartStore((state) => state.setShopifyCartId);
 
   const currency = useCurrencyStore((state) => state.currency);
 
@@ -32,7 +33,6 @@ export function CartDrawer() {
     freeShippingRemainingUSD,
     subtotal,
     discount,
-    tax,
     shipping,
     total,
   } = useCartTotals();
@@ -45,8 +45,9 @@ export function CartDrawer() {
   const handleShopifyCheckout = async () => {
     setIsCheckingOut(true);
     try {
-      const url = await createShopifyCheckout(items);
-      window.location.href = url;
+      const { checkoutUrl, cartId } = await createShopifyCheckoutSession(items);
+      setShopifyCartId(cartId);
+      window.location.href = checkoutUrl;
     } catch {
       window.location.href = buildShopifyCheckoutUrl(items);
     }
@@ -94,11 +95,11 @@ export function CartDrawer() {
           <div className="bg-alabaster px-6 py-4 border-b border-obsidian/5 shrink-0">
             {freeShippingRemainingUSD > 0 ? (
               <p className="text-xs text-obsidian/75 tracking-wide">
-                You are only <span className="font-medium text-gold">{formatPrice(freeShippingRemainingUSD, currency)}</span> away from complimentary global shipping.
+                You are only <span className="font-medium text-gold">{formatPrice(freeShippingRemainingUSD, currency)}</span> away from complimentary shipping.
               </p>
             ) : (
               <p className="text-xs text-gold font-medium tracking-wide">
-                Your order qualifies for complimentary global shipping.
+                Your order qualifies for complimentary shipping.
               </p>
             )}
             <div className="mt-2.5 h-1 w-full bg-obsidian/10 rounded-full overflow-hidden">
@@ -254,10 +255,6 @@ export function CartDrawer() {
                   <span>-{symbol}{discount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                 </div>
               )}
-              <div className="flex justify-between">
-                <span>Tax (8%)</span>
-                <span>{symbol}{tax.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-              </div>
               <div className="flex justify-between">
                 <span>Shipping</span>
                 <span>

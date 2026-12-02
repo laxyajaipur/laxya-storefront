@@ -9,7 +9,7 @@ import { useCartStore } from "@/stores/cart-store";
 import { useCurrencyStore } from "@/stores/currency-store";
 import { useWishlistStore } from "@/stores/wishlist-store";
 import { useCatalogProductById } from "@/components/catalog-provider";
-import { formatPrice, getProductPrice } from "@/lib/currency";
+import { formatPrice, FREE_SHIPPING_THRESHOLD_USD, getProductPrice } from "@/lib/currency";
 import { Heart, ShoppingBag, Check, ChevronLeft, ChevronRight, Maximize2, X, ZoomIn } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
@@ -290,7 +290,7 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
 
             {/* Guarantees */}
             <p className="text-[10px] text-center text-obsidian/45 tracking-wider mt-4">
-              Complimentary global shipping on orders over $150 USD. 30-day returns.
+              Complimentary shipping on orders {formatPrice(FREE_SHIPPING_THRESHOLD_USD, currency)}+. 30-day returns.
             </p>
           </div>
         </div>

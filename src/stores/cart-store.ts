@@ -8,6 +8,7 @@ interface CartState {
   items: CartItem[];
   promoCode: string | null;
   discountPercent: number;
+  shopifyCartId: string | null;
   isOpen: boolean;
   isCheckoutOpen: boolean;
   addItem: (productId: string, size: string) => void;
@@ -15,6 +16,7 @@ interface CartState {
   updateQuantity: (productId: string, size: string, quantity: number) => void;
   applyPromo: (code: string, discountPercent: number) => void;
   clearPromo: () => void;
+  setShopifyCartId: (cartId: string | null) => void;
   clearCart: () => void;
   openCart: () => void;
   closeCart: () => void;
@@ -32,6 +34,7 @@ export const useCartStore = create<CartState>()(
       items: [],
       promoCode: null,
       discountPercent: 0,
+      shopifyCartId: null,
       isOpen: false,
       isCheckoutOpen: false,
 
@@ -48,6 +51,7 @@ export const useCartStore = create<CartState>()(
                 ? { ...item, quantity: item.quantity + 1 }
                 : item,
             ),
+            shopifyCartId: null,
             isOpen: true,
           });
           return;
@@ -55,6 +59,7 @@ export const useCartStore = create<CartState>()(
 
         set({
           items: [...items, { productId, size, quantity: 1 }],
+          shopifyCartId: null,
           isOpen: true,
         });
       },
@@ -64,6 +69,7 @@ export const useCartStore = create<CartState>()(
           items: get().items.filter(
             (item) => !(item.productId === productId && item.size === size),
           ),
+          shopifyCartId: null,
         });
       },
 
@@ -79,6 +85,7 @@ export const useCartStore = create<CartState>()(
               ? { ...item, quantity }
               : item,
           ),
+          shopifyCartId: null,
         });
       },
 
@@ -88,7 +95,10 @@ export const useCartStore = create<CartState>()(
 
       clearPromo: () => set({ promoCode: null, discountPercent: 0 }),
 
-      clearCart: () => set({ items: [], promoCode: null, discountPercent: 0 }),
+      setShopifyCartId: (cartId) => set({ shopifyCartId: cartId }),
+
+      clearCart: () =>
+        set({ items: [], promoCode: null, discountPercent: 0, shopifyCartId: null }),
 
       openCart: () => set({ isOpen: true }),
       closeCart: () => set({ isOpen: false }),
@@ -101,6 +111,7 @@ export const useCartStore = create<CartState>()(
         items: state.items,
         promoCode: state.promoCode,
         discountPercent: state.discountPercent,
+        shopifyCartId: state.shopifyCartId,
       }),
     },
   ),

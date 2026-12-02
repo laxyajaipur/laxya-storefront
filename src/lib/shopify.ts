@@ -34,11 +34,18 @@ export function buildShopifyCheckoutUrl(items: CartItem[]): string {
   return `https://${SHOPIFY_STORE_DOMAIN}/cart/${lineItems.join(",")}`;
 }
 
+export interface ShopifyCheckoutSession {
+  checkoutUrl: string;
+  cartId: string | null;
+}
+
 /**
  * Creates a dynamic checkout session via Shopify Storefront GraphQL API.
- * Returns the secure checkout URL directly from Shopify.
+ * Returns both the checkout URL and cart ID so we can detect completed orders when the user returns.
  */
-export async function createShopifyCheckout(items: CartItem[]): Promise<string> {
+export async function createShopifyCheckoutSession(
+  items: CartItem[],
+): Promise<ShopifyCheckoutSession> {
   const lines = items.map((item) => ({
     merchandiseId: `gid://shopify/ProductVariant/${resolveVariantId(item)}`,
     quantity: item.quantity,
@@ -73,15 +80,69 @@ export async function createShopifyCheckout(items: CartItem[]): Promise<string> 
     });
 
     const json = await response.json();
-    const checkoutUrl = json.data?.cartCreate?.cart?.checkoutUrl;
+    const cart = json.data?.cartCreate?.cart;
 
-    if (checkoutUrl) {
-      return checkoutUrl;
+    if (cart?.checkoutUrl) {
+      return {
+        checkoutUrl: cart.checkoutUrl,
+        cartId: cart.id || null,
+      };
     }
   } catch (error) {
     console.warn("Storefront API cartCreate failed, falling back to permalink", error);
   }
 
   // Graceful fallback to cart permalink
-  return buildShopifyCheckoutUrl(items);
+  return {
+    checkoutUrl: buildShopifyCheckoutUrl(items),
+    cartId: null,
+  };
+}
+
+/**
+ * Convenience wrapper returning only the checkout URL.
+ */
+export async function createShopifyCheckout(items: CartItem[]): Promise<string> {
+  const session = await createShopifyCheckoutSession(items);
+  return session.checkoutUrl;
+}
+
+/**
+ * Checks Shopify Storefront API to see whether a checkout cart has already been completed.
+ * Once a customer completes checkout on Shopify, the Cart lookup returns null (or totalQuantity === 0).
+ */
+export async function isShopifyCartCompleted(cartId: string): Promise<boolean> {
+  if (!cartId) return false;
+
+  const query = `
+    query getCart($id: ID!) {
+      cart(id: $id) {
+        id
+        totalQuantity
+      }
+    }
+  `;
+
+  try {
+    const response = await fetch(`https://${SHOPIFY_STORE_DOMAIN}/api/2024-01/graphql.json`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Shopify-Storefront-Access-Token": SHOPIFY_STOREFRONT_ACCESS_TOKEN,
+      },
+      body: JSON.stringify({
+        query,
+        variables: { id: cartId },
+      }),
+    });
+
+    if (!response.ok) return false;
+
+    const json = await response.json();
+    if (json.errors?.length || !json.data) return false;
+
+    return json.data.cart === null || json.data.cart.totalQuantity === 0;
+  } catch {
+    return false;
+  }
 }

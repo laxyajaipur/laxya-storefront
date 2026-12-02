@@ -15,6 +15,7 @@ export const EXCHANGE_RATES: Record<Currency, number> = {
 };
 
 export const FREE_SHIPPING_THRESHOLD_USD = 1999;
+export const STANDARD_SHIPPING_RATE_INR = 399;
 
 export function convertFromUSD(amountUSD: number, currency: Currency): number {
   return amountUSD * EXCHANGE_RATES[currency];

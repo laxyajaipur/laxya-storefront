@@ -4,6 +4,7 @@ import { useCatalogProducts } from "@/components/catalog-provider";
 import {
   convertFromUSD,
   FREE_SHIPPING_THRESHOLD_USD,
+  STANDARD_SHIPPING_RATE_INR,
   getProductPrice,
 } from "@/lib/currency";
 import { useCartStore } from "@/stores/cart-store";
@@ -23,9 +24,11 @@ export function useCartTotals() {
 
   const discountUSD = subtotalUSD * (discountPercent / 100);
   const taxableUSD = subtotalUSD - discountUSD;
-  const taxUSD = taxableUSD * 0.08;
+  const taxUSD = 0;
   const shippingUSD =
-    subtotalUSD >= FREE_SHIPPING_THRESHOLD_USD || subtotalUSD === 0 ? 0 : 12;
+    subtotalUSD >= FREE_SHIPPING_THRESHOLD_USD || subtotalUSD === 0
+      ? 0
+      : STANDARD_SHIPPING_RATE_INR;
   const totalUSD = taxableUSD + taxUSD + shippingUSD;
 
   const freeShippingProgress = Math.min(
