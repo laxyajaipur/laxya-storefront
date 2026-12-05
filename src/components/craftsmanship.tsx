@@ -1,29 +1,29 @@
 "use client";
 
 import React from "react";
-import { Sparkles, Leaf, Truck, ShieldCheck, HeartHandshake } from "lucide-react";
+import { Truck, Headphones, RefreshCw, Lock } from "lucide-react";
 
 export function Craftsmanship() {
   const brandUSPs = [
     {
-      icon: Sparkles,
-      title: "Artisanal Precision",
-      description: "Every ensemble is hand-finished by master craftsmen in Jaipur, showcasing meticulous zardozi stitching, authentic block printing, and custom patterns.",
-    },
-    {
-      icon: Leaf,
-      title: "Sustainable Luxury",
-      description: "We are committed to conscious luxury. Using organic cottons, natural plant dyes, and supporting ethical artisan communities with fair-wage packages.",
-    },
-    {
       icon: Truck,
-      title: "Express Insured Shipping",
-      description: "Complimentary dispatch on standard orders. Your garment travels fully insured, beautifully wrapped in our signature packaging.",
+      title: "Free Shipping",
+      description: "On all prepaid orders",
     },
     {
-      icon: ShieldCheck,
-      title: "Dedicated Concierge",
-      description: "Our bespoke concierge team is at your disposal 24/7 to advise on sizing, assist with custom tailoring requests, or handle secure global deliveries.",
+      icon: Headphones,
+      title: "Easy Support",
+      description: "Quick help on WhatsApp & DM",
+    },
+    {
+      icon: RefreshCw,
+      title: "Easy Exchanges",
+      description: "Hassle-free size exchange",
+    },
+    {
+      icon: Lock,
+      title: "Secure Payments",
+      description: "100% safe checkout",
     },
   ];
 
@@ -33,22 +33,14 @@ export function Craftsmanship() {
         
         {/* Brand Narrative Section */}
         <div className="text-center max-w-3xl mx-auto mb-20">
-          <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-gold">
-            Our Heritage Story
-          </span>
-
-          <h2 className="mt-3 font-serif text-2xl md:text-3xl font-medium italic text-obsidian tracking-wide">
-            &ldquo;Made for the woman who loves ethnic, but effortless.&rdquo;
-          </h2>
-
-          <div className="mt-8 pt-8 border-t border-gold/30 flex flex-col items-center">
-            <h3 className="font-serif text-3xl md:text-4xl font-semibold tracking-wide text-obsidian mb-8">
+          <div className="flex flex-col items-center">
+            <h2 className="font-serif text-3xl md:text-4xl font-semibold tracking-wide text-obsidian mb-8">
               About us
-            </h3>
+            </h2>
 
             <div className="space-y-6 text-base md:text-lg leading-relaxed tracking-wide text-obsidian font-serif font-normal text-left md:text-center">
-              <p className="font-semibold text-obsidian text-lg md:text-xl">
-                Laxya was never part of the plan.
+              <p className="font-semibold italic text-obsidian text-lg md:text-xl">
+                &ldquo;Made for the woman who loves ethnic, but effortless.&rdquo;
               </p>
 
               <p className="text-obsidian font-normal leading-relaxed">
@@ -76,23 +68,23 @@ export function Craftsmanship() {
           </div>
         </div>
 
-        {/* Brand USPs Grid */}
-        <div id="craftsmanship" className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4 pt-8">
+        {/* Brand USPs Strip */}
+        <div
+          id="craftsmanship"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-8 border-t border-obsidian/20 pt-10"
+        >
           {brandUSPs.map((usp, idx) => {
             const Icon = usp.icon;
             return (
               <div
                 key={idx}
-                className="flex flex-col items-center text-center p-6 bg-white border border-obsidian/10 rounded-sm shadow-sm transition-all duration-300 hover:translate-y-[-4px] hover:shadow-md"
+                className="flex flex-col items-center text-center px-2 py-2"
               >
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gold/10 text-gold border border-gold/20 shadow-sm mb-4">
-                  <Icon className="h-5 w-5" strokeWidth={1.5} />
-                </div>
-                
-                <h3 className="font-serif text-base font-semibold tracking-wide text-obsidian">
+                <Icon className="h-6 w-6 text-obsidian mb-3" strokeWidth={1.5} />
+                <h3 className="font-serif text-lg md:text-xl font-normal tracking-wide text-obsidian">
                   {usp.title}
                 </h3>
-                <p className="mt-2 text-xs leading-relaxed tracking-wider text-obsidian/85 font-medium max-w-xs">
+                <p className="mt-1.5 text-xs tracking-wide text-obsidian/70">
                   {usp.description}
                 </p>
               </div>

@@ -69,7 +69,7 @@ export default function ContactPage() {
               <div className="sm:col-span-2">
                 <p className="text-[11px] uppercase tracking-wider text-obsidian/50 font-medium">Operating / Studio Address</p>
                 <p className="font-medium text-sm mt-0.5 text-obsidian">
-                  Jaipur, Rajasthan, 302001, India
+                  Jaipur, Rajasthan, 302018, India
                 </p>
               </div>
             </div>

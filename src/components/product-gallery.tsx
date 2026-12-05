@@ -7,7 +7,7 @@ import { useCurrencyStore } from "@/stores/currency-store";
 import { useWishlistStore } from "@/stores/wishlist-store";
 import { useUIStore } from "@/stores/ui-store";
 import { formatPrice } from "@/lib/currency";
-import { Heart, Eye, Loader2, ArrowRight, ChevronDown } from "lucide-react";
+import { Heart, Eye, Loader2, ChevronDown } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import type { ProductCategory, Product } from "@/types";
@@ -119,21 +119,11 @@ export function ProductGallery() {
     <section id="gallery" className="py-20 bg-alabaster md:py-28">
       <div className="mx-auto max-w-7xl px-6 md:px-12">
         
-        {/* Header Title with Dynamic Collection Heading & View All */}
-        <div className="flex flex-col md:flex-row items-center justify-between border-b border-obsidian/10 pb-6 gap-4">
-          <div className="text-center md:text-left">
-            <h2 className="font-serif text-3xl font-light tracking-wide text-obsidian sm:text-4xl">
-              {activeHeading}
-            </h2>
-          </div>
-
-          <button
-            onClick={() => handleTabChange("all")}
-            className="group inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] font-medium text-obsidian hover:text-gold transition-colors cursor-pointer"
-          >
-            <span>View All</span>
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </button>
+        {/* Header Title with Dynamic Collection Heading */}
+        <div className="flex items-center justify-center border-b border-obsidian/10 pb-6">
+          <h2 className="text-center font-serif text-3xl font-light tracking-wide text-obsidian sm:text-4xl">
+            {activeHeading}
+          </h2>
         </div>
 
         {/* Radix Tabs Component */}

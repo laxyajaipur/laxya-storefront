@@ -3,7 +3,7 @@ import { Header } from "@/components/header";
 import { Hero } from "@/components/hero";
 import { ShopByCategory } from "@/components/shop-by-category";
 import { ProductGallery } from "@/components/product-gallery";
-import { EditorialLookbook } from "@/components/editorial-lookbook";
+import { InstagramFeed } from "@/components/instagram-feed";
 import { Craftsmanship } from "@/components/craftsmanship";
 import { CartDrawer } from "@/components/cart-drawer";
 import { CheckoutModal } from "@/components/checkout-modal";
@@ -31,8 +31,8 @@ export default function Home() {
         {/* Brand Story / About Us & Craftsmanship USPs */}
         <Craftsmanship />
 
-        {/* Interactive Hotspot Lookbook */}
-        <EditorialLookbook />
+        {/* Instagram Reel & Post Feed */}
+        <InstagramFeed />
       </main>
 
       {/* Global Brand Footer */}

@@ -114,7 +114,7 @@ export default function PrivacyPage() {
                 <p><span className="text-obsidian/60">Brand:</span> LAXYA</p>
                 <p><span className="text-obsidian/60">Email:</span> <a href="mailto:laxya.jaipur08@gmail.com" className="text-gold underline">laxya.jaipur08@gmail.com</a></p>
                 <p><span className="text-obsidian/60">Phone:</span> <a href="tel:+917340661295" className="text-gold underline">+91 7340661295</a></p>
-                <p><span className="text-obsidian/60">Address:</span> Jaipur, Rajasthan, 302001, India</p>
+                <p><span className="text-obsidian/60">Address:</span> Jaipur, Rajasthan, 302018, India</p>
               </div>
             </section>
           </div>

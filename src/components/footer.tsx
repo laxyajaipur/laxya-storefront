@@ -1,12 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { Check, Mail, Phone, MapPin } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Mail, Phone, MapPin } from "lucide-react";
 import { useStorefrontMedia } from "@/components/catalog-provider";
 
 function InstagramIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -32,20 +30,6 @@ export function Footer() {
   const { logoUrl } = useStorefrontMedia();
   const router = useRouter();
   const pathname = usePathname();
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
-
-  const handleSubscribe = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setStatus("error");
-      return;
-    }
-    // Mock subscription
-    setStatus("success");
-    setEmail("");
-  };
-
   const currentYear = new Date().getFullYear();
 
   const handleLogoClick = () => {
@@ -57,55 +41,10 @@ export function Footer() {
   };
 
   return (
-    <footer className="bg-alabaster border-t border-obsidian/5 pt-16 pb-8 md:pt-20">
+    <footer className="bg-alabaster border-t border-obsidian/5 pt-12 pb-8 md:pt-14">
       <div className="mx-auto max-w-7xl px-6 md:px-12">
-        
-        {/* Top Newsletter Section */}
-        <div id="vip-club" className="grid md:grid-cols-12 gap-8 pb-12 border-b border-obsidian/5">
-          <div className="md:col-span-6">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.25em] text-gold">
-              VIP Club Access
-            </span>
-            <h3 className="mt-3 font-serif text-2xl font-light tracking-wide text-obsidian sm:text-3xl">
-              Join the World of Laxya
-            </h3>
-            <p className="mt-3 text-xs leading-relaxed tracking-wider text-obsidian/55 max-w-md">
-              Subscribe to receive exclusive invitations to private seasonal launches, storytelling journals, and 10% off your initial bespoke purchase.
-            </p>
-          </div>
-          
-          <div className="md:col-span-6 flex flex-col justify-center">
-            <form onSubmit={handleSubscribe} className="flex gap-2">
-              <Input
-                type="email"
-                placeholder="Enter your email address"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (status !== "idle") setStatus("idle");
-                }}
-                className="h-11 bg-white border border-obsidian/20 tracking-wide text-obsidian font-medium"
-                required
-              />
-              <Button type="submit" variant="dark" className="h-11 px-6 uppercase tracking-[0.18em] shrink-0 font-semibold">
-                {status === "success" ? <Check className="h-4 w-4" /> : "Subscribe"}
-              </Button>
-            </form>
-            {status === "success" && (
-              <p className="mt-3.5 text-xs text-gold font-semibold tracking-wide">
-                Welcome. You are now subscribed to LAXYA.
-              </p>
-            )}
-            {status === "error" && (
-              <p className="mt-3.5 text-xs text-red-600 tracking-wide font-medium">
-                Please provide a valid email address.
-              </p>
-            )}
-          </div>
-        </div>
-
         {/* Mid Grid Section */}
-        <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-12 py-12">
+        <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-12 pb-10">
           {/* Brand Column */}
           <div className="md:col-span-4">
             <div onClick={handleLogoClick} className="cursor-pointer inline-block">
@@ -117,10 +56,7 @@ export function Footer() {
                 className="h-8 w-auto object-contain hover:opacity-85 transition-opacity"
               />
             </div>
-            <p className="mt-4 text-xs sm:text-sm leading-relaxed tracking-wider text-obsidian/85 font-medium max-w-sm">
-              Rooted in the timeless artisan heritage of Jaipur, Laxya crafts luxury kurtas, straight palazzo trousers, and premium linen co-ord sets designed for the modern global woman.
-            </p>
-            <div className="mt-4 pt-4 border-t border-obsidian/5 text-[11px] text-obsidian/70 space-y-1">
+            <div className="mt-5 pt-4 border-t border-obsidian/5 text-[11px] text-obsidian/70 space-y-1">
               <p><span className="font-semibold text-obsidian">Trade Name:</span> LAXYA</p>
               <p><span className="font-semibold text-obsidian">Legal Entity / Proprietor:</span> KHUSHI SAINI</p>
             </div>
@@ -180,7 +116,7 @@ export function Footer() {
               </li>
               <li className="flex items-start gap-2.5">
                 <MapPin className="h-4 w-4 text-gold shrink-0 mt-0.5" />
-                <span>Jaipur, Rajasthan, 302001, India</span>
+                <span>Jaipur, Rajasthan, 302018, India</span>
               </li>
               <li className="text-[11px] text-obsidian/60 pt-1">
                 Support Hours: Mon – Sat (10:00 AM – 7:00 PM IST)
@@ -205,9 +141,6 @@ export function Footer() {
                 </div>
                 <span className="tracking-wide">@laxya.jaipur</span>
               </a>
-              <p className="text-[11px] text-obsidian/75 font-medium tracking-wide">
-                Artisanal stories and styling tips from Jaipur.
-              </p>
             </div>
           </div>
         </div>

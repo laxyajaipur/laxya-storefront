@@ -90,12 +90,12 @@ export function Hero() {
             CONTEMPORARY ETHNIC WEAR
           </motion.h1>
 
-          {/* Dual CTAs */}
+          {/* Primary CTA */}
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.4 }}
-            className="mt-8 flex flex-wrap justify-center gap-4"
+            className="mt-8 flex justify-center"
           >
             <Button
               variant="gold"
@@ -106,13 +106,6 @@ export function Hero() {
               className="px-8 py-3 text-xs tracking-[0.2em] font-medium shadow-md hover:shadow-lg transition-all"
             >
               SHOP NOW
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => scrollToSection("about-us")}
-              className="px-8 py-3 text-xs tracking-[0.2em] font-medium"
-            >
-              OUR STORY
             </Button>
           </motion.div>
         </div>

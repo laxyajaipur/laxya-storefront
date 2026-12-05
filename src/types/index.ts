@@ -98,10 +98,22 @@ export interface HeroSlide {
   objectPosition: string;
 }
 
+export interface InstagramPost {
+  id: string;
+  imageUrl: string;
+  videoUrl?: string;
+  permalink: string;
+  caption?: string;
+  timestamp?: string;
+  isReel?: boolean;
+  productId?: string;
+}
+
 export interface StorefrontMedia {
   logoUrl: string;
   heroSlides: HeroSlide[];
   lookbookImageUrl: string;
   categoryImages: Record<string, string>;
   collections: CategoryTab[];
+  instagramPosts: InstagramPost[];
 }

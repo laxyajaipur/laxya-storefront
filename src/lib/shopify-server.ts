@@ -1,5 +1,12 @@
 import { cache } from "react";
-import { CategoryTab, HeroSlide, Product, ProductCategory, StorefrontMedia } from "@/types";
+import {
+  CategoryTab,
+  HeroSlide,
+  InstagramPost,
+  Product,
+  ProductCategory,
+  StorefrontMedia,
+} from "@/types";
 import {
   heroSlides as fallbackHeroSlides,
   lookbookImage as fallbackLookbookImage,
@@ -340,6 +347,25 @@ const PRODUCTS_QUERY = `
         }
       }
     }
+    instagramPosts: metaobjects(type: "instagram_post", first: 10) {
+      edges {
+        node {
+          id
+          handle
+          fields {
+            key
+            value
+            reference {
+              ... on MediaImage {
+                image {
+                  url(transform: { maxWidth: 900, preferredContentType: WEBP })
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 `;
 
@@ -506,6 +532,25 @@ const STOREFRONT_MEDIA_QUERY = `
         }
       }
     }
+    instagramPosts: metaobjects(type: "instagram_post", first: 10) {
+      edges {
+        node {
+          id
+          handle
+          fields {
+            key
+            value
+            reference {
+              ... on MediaImage {
+                image {
+                  url(transform: { maxWidth: 900, preferredContentType: WEBP })
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 `;
 
@@ -542,8 +587,23 @@ interface StorefrontMediaResponse {
         };
       }>;
     };
+    instagramPosts?: {
+      edges?: Array<{
+        node?: {
+          id?: string;
+          handle?: string;
+          fields?: Array<{
+            key: string;
+            value?: string | null;
+            reference?: { image?: { url?: string } | null } | null;
+          }>;
+        };
+      }>;
+    };
   };
 }
+
+const INSTAGRAM_PROFILE_URL = "https://www.instagram.com/laxya.jaipur";
 
 const DEFAULT_STOREFRONT_MEDIA: StorefrontMedia = {
   logoUrl: "/laxya-logo-transparent.png",
@@ -551,7 +611,122 @@ const DEFAULT_STOREFRONT_MEDIA: StorefrontMedia = {
   lookbookImageUrl: fallbackLookbookImage,
   categoryImages: {},
   collections: [],
+  instagramPosts: [],
 };
+
+interface BeholdPost {
+  id?: string;
+  permalink?: string;
+  timestamp?: string;
+  mediaType?: string;
+  mediaUrl?: string | null;
+  thumbnailUrl?: string | null;
+  caption?: string;
+  isReel?: boolean;
+  sizes?: {
+    medium?: { mediaUrl?: string };
+    large?: { mediaUrl?: string };
+    full?: { mediaUrl?: string };
+  };
+}
+
+async function fetchExternalInstagramPosts(cacheOptions: RequestInit): Promise<InstagramPost[]> {
+  const beholdUrl =
+    process.env.BEHOLD_FEED_URL || process.env.NEXT_PUBLIC_BEHOLD_FEED_URL;
+
+  if (beholdUrl) {
+    try {
+      const res = await fetch(beholdUrl, {
+        signal: AbortSignal.timeout(5000),
+        ...cacheOptions,
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { posts?: BeholdPost[] } | BeholdPost[];
+        const rawPosts = Array.isArray(json) ? json : json.posts || [];
+        const mapped = rawPosts
+          .slice(0, 10)
+          .map((post, idx): InstagramPost | null => {
+            const candidateImg =
+              post.sizes?.large?.mediaUrl ||
+              post.sizes?.medium?.mediaUrl ||
+              post.thumbnailUrl ||
+              (post.mediaType !== "VIDEO" ? post.mediaUrl : null);
+
+            if (!candidateImg) return null;
+            const permalink = post.permalink || INSTAGRAM_PROFILE_URL;
+            const isReel =
+              Boolean(post.isReel) ||
+              post.mediaType === "VIDEO" ||
+              permalink.includes("/reel/");
+
+            return {
+              id: post.id || `ig-${idx}`,
+              imageUrl: candidateImg,
+              videoUrl: isReel && post.mediaUrl ? post.mediaUrl : undefined,
+              permalink,
+              caption: post.caption,
+              timestamp: post.timestamp,
+              isReel,
+            };
+          })
+          .filter((p): p is InstagramPost => Boolean(p));
+
+        if (mapped.length > 0) return mapped;
+      }
+    } catch (error) {
+      console.warn("Behold Instagram feed fetch failed:", error);
+    }
+  }
+
+  const igToken = process.env.INSTAGRAM_ACCESS_TOKEN;
+  if (igToken) {
+    try {
+      const res = await fetch(
+        `https://graph.instagram.com/me/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=10&access_token=${encodeURIComponent(igToken)}`,
+        {
+          signal: AbortSignal.timeout(5000),
+          ...cacheOptions,
+        },
+      );
+      if (res.ok) {
+        const json = (await res.json()) as {
+          data?: Array<{
+            id: string;
+            caption?: string;
+            media_type?: string;
+            media_url?: string;
+            thumbnail_url?: string;
+            permalink?: string;
+            timestamp?: string;
+          }>;
+        };
+        const mapped = (json.data || [])
+          .map((item): InstagramPost | null => {
+            const img = item.thumbnail_url || item.media_url;
+            if (!img) return null;
+            const permalink = item.permalink || INSTAGRAM_PROFILE_URL;
+            const isReel = item.media_type === "VIDEO" || permalink.includes("/reel/");
+            return {
+              id: item.id,
+              imageUrl: img,
+              videoUrl: isReel ? item.media_url : undefined,
+              permalink,
+              caption: item.caption,
+              timestamp: item.timestamp,
+              isReel,
+            };
+          })
+          .filter((p): p is InstagramPost => Boolean(p));
+
+        if (mapped.length > 0) return mapped;
+      }
+    } catch (error) {
+      console.warn("Instagram Graph API fetch failed:", error);
+    }
+  }
+
+  return [];
+}
 
 /**
  * Fetches storefront logo, hero banners, lookbook image, and collection cover images
@@ -634,12 +809,60 @@ export const getSyncedStorefrontMedia = cache(async (): Promise<StorefrontMedia>
       }
     }
 
+    const externalInstagramPosts = await fetchExternalInstagramPosts(cacheOptions);
+
+    const shopifyInstagramPosts: InstagramPost[] = (json.data.instagramPosts?.edges || [])
+      .map((edge, idx): InstagramPost | null => {
+        const fields = new Map(
+          (edge.node?.fields || []).map((f) => [f.key.toLowerCase(), f]),
+        );
+        const imageUrl =
+          fields.get("image")?.reference?.image?.url ||
+          fields.get("cover")?.reference?.image?.url;
+        if (!imageUrl) return null;
+
+        const permalink =
+          fields.get("reel_url")?.value ||
+          fields.get("url")?.value ||
+          fields.get("link")?.value ||
+          INSTAGRAM_PROFILE_URL;
+        const caption = fields.get("caption")?.value || undefined;
+        return {
+          id: edge.node?.id || `shopify-ig-${idx}`,
+          imageUrl,
+          permalink,
+          caption,
+          isReel: permalink.includes("/reel/"),
+        };
+      })
+      .filter((p): p is InstagramPost => Boolean(p));
+
+    const fallbackInstagramPosts: InstagramPost[] = syncedProducts
+      .filter((p) => p.images?.length > 0)
+      .slice(0, 10)
+      .map((p) => ({
+        id: `catalog-ig-${p.id}`,
+        imageUrl: p.images[0],
+        permalink: INSTAGRAM_PROFILE_URL,
+        caption: p.description ? `${p.name}\n\n${p.description}` : p.name,
+        isReel: false,
+        productId: p.id,
+      }));
+
+    const instagramPosts =
+      externalInstagramPosts.length > 0
+        ? externalInstagramPosts
+        : shopifyInstagramPosts.length > 0
+          ? shopifyInstagramPosts
+          : fallbackInstagramPosts;
+
     return {
       logoUrl,
       heroSlides,
       lookbookImageUrl,
       categoryImages,
       collections,
+      instagramPosts,
     };
   } catch (error) {
     console.warn("Falling back to local storefront media:", error);
