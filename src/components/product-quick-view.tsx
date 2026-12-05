@@ -10,13 +10,37 @@ import { useCurrencyStore } from "@/stores/currency-store";
 import { useWishlistStore } from "@/stores/wishlist-store";
 import { useCatalogProductById } from "@/components/catalog-provider";
 import { formatPrice, FREE_SHIPPING_THRESHOLD_USD, getProductPrice } from "@/lib/currency";
-import { Heart, ShoppingBag, Check, ChevronLeft, ChevronRight, Maximize2, X, ZoomIn } from "lucide-react";
+import { Heart, ShoppingBag, Check, ChevronLeft, ChevronRight, ChevronDown, Maximize2, X, ZoomIn } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 
 interface ProductQuickViewContentProps {
   productId: string;
   onClose: () => void;
+}
+
+const SIZE_CHART_IN = [
+  { size: "S", bust: [34, 36], waist: [32, 34], hip: [36, 38], shoulder: 14 },
+  { size: "M", bust: [36, 38], waist: [34, 36], hip: [38, 40], shoulder: 15 },
+  { size: "L", bust: [38, 40], waist: [36, 38], hip: [40, 42], shoulder: 16 },
+  { size: "XL", bust: [40, 42], waist: [38, 40], hip: [42, 44], shoulder: 16 },
+  { size: "XXL", bust: [42, 44], waist: [40, 42], hip: [44, 46], shoulder: 16 },
+  { size: "XXXL", bust: [44, 46], waist: [42, 44], hip: [46, 48], shoulder: 16 },
+] as const;
+
+function formatMeasure(value: readonly [number, number] | number, unit: "in" | "cm"): string {
+  const convert = (n: number) => (unit === "cm" ? Math.round(n * 2.54) : n);
+  if (typeof value === "number") {
+    return `${convert(value)}`;
+  }
+  return `${convert(value[0])}–${convert(value[1])}`;
+}
+
+function sanitizeDescriptionHtml(html: string): string {
+  return html
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
+    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/javascript:/gi, "");
 }
 
 function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContentProps) {
@@ -33,6 +57,9 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
   const [selectedSize, setSelectedSize] = useState<string>(firstAvailableSize);
   const [currentImageIndex, setCurrentImageIndex] = useState<number>(0);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isSizeGuideOpen, setIsSizeGuideOpen] = useState<boolean>(false);
+  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState<boolean>(false);
+  const [sizeUnit, setSizeUnit] = useState<"in" | "cm">("in");
   const [added, setAdded] = useState(false);
   const [mounted, setMounted] = useState<boolean>(false);
 
@@ -87,10 +114,10 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
       <DialogContent 
         className="max-w-4xl w-[95vw] md:w-full max-h-[90vh] overflow-y-auto p-0 bg-alabaster border-none md:rounded-none shadow-2xl"
         onPointerDownOutside={(e) => {
-          if (isFullscreen) e.preventDefault();
+          if (isFullscreen || isSizeGuideOpen) e.preventDefault();
         }}
         onInteractOutside={(e) => {
-          if (isFullscreen) e.preventDefault();
+          if (isFullscreen || isSizeGuideOpen) e.preventDefault();
         }}
       >
         <div className="grid md:grid-cols-12">
@@ -215,16 +242,17 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
 
             <div className="my-5 h-px bg-obsidian/5" />
 
-            {/* Description */}
-            <p className="text-sm leading-relaxed text-obsidian/70">
-              {product.description}
-            </p>
-
             {/* Size Selector */}
-            <div className="mt-6">
+            <div>
               <div className="flex justify-between items-center text-xs uppercase tracking-wider mb-2.5">
                 <span className="font-medium text-obsidian/85">Select Size</span>
-                <span className="text-obsidian/40 cursor-pointer hover:text-gold transition-colors">Size Guide</span>
+                <button
+                  type="button"
+                  onClick={() => setIsSizeGuideOpen(true)}
+                  className="text-obsidian/55 underline underline-offset-4 cursor-pointer hover:text-gold transition-colors"
+                >
+                  Size Guide
+                </button>
               </div>
               <div className="flex flex-wrap gap-2">
                 {product.sizes.map((size) => {
@@ -249,6 +277,56 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
                 })}
               </div>
             </div>
+
+            {/* Description Accordion (Below Size) */}
+            {(product.descriptionHtml || product.description) && (
+              <div className="mt-6 pt-4 border-t border-obsidian/10">
+                <button
+                  type="button"
+                  onClick={() => setIsDescriptionExpanded((prev) => !prev)}
+                  aria-expanded={isDescriptionExpanded}
+                  className="flex w-full items-center justify-between text-left py-1 cursor-pointer group"
+                >
+                  <span className="text-xs uppercase tracking-wider font-medium text-obsidian/85 group-hover:text-gold transition-colors">
+                    Description
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 text-obsidian/60 transition-transform duration-200 group-hover:text-gold ${
+                      isDescriptionExpanded ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                <div className="mt-2">
+                  {product.descriptionHtml ? (
+                    <div
+                      className={`text-xs sm:text-[13px] leading-relaxed text-obsidian/75 space-y-1.5 [&_p]:leading-relaxed [&_strong]:font-semibold [&_strong]:text-obsidian [&_b]:font-semibold [&_b]:text-obsidian [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-4 [&_ol]:space-y-1 ${
+                        isDescriptionExpanded ? "" : "line-clamp-2"
+                      }`}
+                      dangerouslySetInnerHTML={{
+                        __html: sanitizeDescriptionHtml(product.descriptionHtml),
+                      }}
+                    />
+                  ) : (
+                    <p
+                      className={`text-xs sm:text-[13px] leading-relaxed text-obsidian/75 whitespace-pre-line ${
+                        isDescriptionExpanded ? "" : "line-clamp-2"
+                      }`}
+                    >
+                      {product.description}
+                    </p>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setIsDescriptionExpanded((prev) => !prev)}
+                    className="mt-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-gold hover:underline underline-offset-4 cursor-pointer"
+                  >
+                    {isDescriptionExpanded ? "Show less" : "Read more"}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* CTA Actions */}
@@ -409,6 +487,124 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
               ))}
             </div>
           )}
+        </DialogPrimitive.Content>
+      </DialogPortal>
+    </Dialog>
+
+    {/* Size Guide Modal */}
+    <Dialog open={isSizeGuideOpen} onOpenChange={setIsSizeGuideOpen}>
+      <DialogPortal>
+        <DialogOverlay className="fixed inset-0 bg-black/75 backdrop-blur-sm z-[9998]" />
+        <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[9999] w-[94vw] max-w-2xl -translate-x-1/2 -translate-y-1/2 bg-alabaster p-6 sm:p-8 shadow-2xl outline-none border border-obsidian/10">
+          {/* Header */}
+          <div className="flex items-start justify-between gap-4 border-b border-obsidian/10 pb-4">
+            <div>
+              <span className="text-[9px] font-semibold uppercase tracking-[0.25em] text-gold">
+                Garment Measurements
+              </span>
+              <DialogPrimitive.Title className="mt-1 font-serif text-2xl font-light tracking-wide text-obsidian">
+                Size Guide
+              </DialogPrimitive.Title>
+              <DialogPrimitive.Description className="sr-only">
+                Laxya garment size chart measurements in inches and centimeters
+              </DialogPrimitive.Description>
+            </div>
+
+            <div className="flex items-center gap-3">
+              {/* Unit Toggle: IN / CM */}
+              <div
+                className="inline-flex border border-obsidian/15 bg-white p-0.5"
+                role="group"
+                aria-label="Measurement unit"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSizeUnit("in")}
+                  className={`px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] transition-colors cursor-pointer ${
+                    sizeUnit === "in"
+                      ? "bg-obsidian text-white"
+                      : "text-obsidian/65 hover:text-obsidian"
+                  }`}
+                >
+                  IN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSizeUnit("cm")}
+                  className={`px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] transition-colors cursor-pointer ${
+                    sizeUnit === "cm"
+                      ? "bg-obsidian text-white"
+                      : "text-obsidian/65 hover:text-obsidian"
+                  }`}
+                >
+                  CM
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsSizeGuideOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-obsidian/70 hover:bg-obsidian/5 hover:text-obsidian transition-colors cursor-pointer"
+                aria-label="Close size guide"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Measurement Table */}
+          <div className="mt-5 overflow-x-auto border border-obsidian/10 bg-white">
+            <table className="w-full text-center border-collapse">
+              <thead>
+                <tr className="border-b border-obsidian/10 bg-alabaster/70 text-[10px] font-semibold uppercase tracking-[0.18em] text-obsidian/80">
+                  <th className="py-3.5 px-3 text-left pl-4">Size</th>
+                  <th className="py-3.5 px-3">Bust ({sizeUnit})</th>
+                  <th className="py-3.5 px-3">Waist ({sizeUnit})</th>
+                  <th className="py-3.5 px-3">Hip ({sizeUnit})</th>
+                  <th className="py-3.5 px-3 pr-4">Shoulder ({sizeUnit})</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-obsidian/5 text-xs sm:text-sm text-obsidian/80">
+                {SIZE_CHART_IN.map((row) => {
+                  const isCurrent = selectedSize.toUpperCase() === row.size;
+                  return (
+                    <tr
+                      key={row.size}
+                      className={`transition-colors ${
+                        isCurrent
+                          ? "bg-gold/8 font-medium text-obsidian"
+                          : "hover:bg-alabaster/50"
+                      }`}
+                    >
+                      <td className="py-3 px-3 pl-4 text-left font-semibold tracking-wider text-obsidian">
+                        <span className="inline-flex items-center gap-2">
+                          {row.size}
+                          {isCurrent && (
+                            <span className="text-[9px] uppercase tracking-[0.15em] text-gold font-semibold">
+                              Selected
+                            </span>
+                          )}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 tabular-nums">{formatMeasure(row.bust, sizeUnit)}</td>
+                      <td className="py-3 px-3 tabular-nums">{formatMeasure(row.waist, sizeUnit)}</td>
+                      <td className="py-3 px-3 tabular-nums">{formatMeasure(row.hip, sizeUnit)}</td>
+                      <td className="py-3 px-3 pr-4 tabular-nums">{formatMeasure(row.shoulder, sizeUnit)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Fit Note */}
+          <p className="mt-4 text-[11px] leading-relaxed text-obsidian/60">
+            Measurements shown are body/garment fit guides in{" "}
+            <span className="font-medium text-obsidian">
+              {sizeUnit === "in" ? "inches (in)" : "centimeters (cm)"}
+            </span>
+            . If you are between sizes or prefer a relaxed fit, we recommend sizing up.
+          </p>
         </DialogPrimitive.Content>
       </DialogPortal>
     </Dialog>

@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { HeroSlide, Product, ProductCategory, StorefrontMedia } from "@/types";
+import { CategoryTab, HeroSlide, Product, ProductCategory, StorefrontMedia } from "@/types";
 import {
   heroSlides as fallbackHeroSlides,
   lookbookImage as fallbackLookbookImage,
@@ -74,6 +74,7 @@ interface ShopifyProductNode {
   handle: string;
   title: string;
   description: string;
+  descriptionHtml?: string;
   tags: string[];
   availableForSale: boolean;
   priceRange: {
@@ -131,20 +132,22 @@ function toBaseAmount(amountStr: string, currencyCode: string): number {
   return Math.round(numeric * multiplier);
 }
 
+const IGNORED_COLLECTION_HANDLES = new Set(["frontpage", "home-page"]);
+
 function extractCategories(node: ShopifyProductNode, localMatch?: Product): ProductCategory[] {
   const matched = new Set<ProductCategory>();
 
   for (const tag of node.tags) {
     const slug = normalizeSlug(tag);
-    if (VALID_CATEGORIES.has(slug as ProductCategory)) {
-      matched.add(slug as ProductCategory);
+    if (VALID_CATEGORIES.has(slug)) {
+      matched.add(slug);
     }
   }
 
   for (const edge of node.collections.edges) {
     const slug = normalizeSlug(edge.node.handle || edge.node.title);
-    if (VALID_CATEGORIES.has(slug as ProductCategory)) {
-      matched.add(slug as ProductCategory);
+    if (slug && !IGNORED_COLLECTION_HANDLES.has(slug)) {
+      matched.add(slug);
     }
   }
 
@@ -265,6 +268,7 @@ function mapShopifyProduct(node: ShopifyProductNode): Product {
     sku: primarySku,
     name: node.title,
     description: node.description || localMatch?.description || "",
+    descriptionHtml: node.descriptionHtml || undefined,
     priceUSD: priceUSD > 0 ? priceUSD : localMatch?.priceUSD || 0,
     category: extractCategories(node, localMatch),
     badge: extractBadge(node.tags, localMatch),
@@ -290,6 +294,7 @@ const PRODUCTS_QUERY = `
           handle
           title
           description
+          descriptionHtml
           tags
           availableForSale
           priceRange {
@@ -460,10 +465,11 @@ const STOREFRONT_MEDIA_QUERY = `
         }
       }
     }
-    collections(first: 25) {
+    collections(first: 50) {
       edges {
         node {
           handle
+          title
           image {
             url(transform: { maxWidth: 1200, preferredContentType: WEBP })
           }
@@ -515,6 +521,7 @@ interface StorefrontMediaResponse {
       edges?: Array<{
         node?: {
           handle?: string;
+          title?: string;
           image?: { url?: string } | null;
         };
       }>;
@@ -543,6 +550,7 @@ const DEFAULT_STOREFRONT_MEDIA: StorefrontMedia = {
   heroSlides: fallbackHeroSlides,
   lookbookImageUrl: fallbackLookbookImage,
   categoryImages: {},
+  collections: [],
 };
 
 /**
@@ -611,11 +619,18 @@ export const getSyncedStorefrontMedia = cache(async (): Promise<StorefrontMedia>
     const lookbookImageUrl = metaLookbookUrl || lookbookProductImg || fallbackLookbookImage;
 
     const categoryImages: Record<string, string> = {};
+    const collections: CategoryTab[] = [];
     for (const edge of json.data.collections?.edges || []) {
       const handle = edge.node?.handle;
+      const title = edge.node?.title;
       const url = edge.node?.image?.url;
-      if (handle && url) {
-        categoryImages[handle] = url;
+      if (handle && !IGNORED_COLLECTION_HANDLES.has(normalizeSlug(handle))) {
+        if (url) {
+          categoryImages[handle] = url;
+        }
+        if (title) {
+          collections.push({ value: handle, label: title });
+        }
       }
     }
 
@@ -624,6 +639,7 @@ export const getSyncedStorefrontMedia = cache(async (): Promise<StorefrontMedia>
       heroSlides,
       lookbookImageUrl,
       categoryImages,
+      collections,
     };
   } catch (error) {
     console.warn("Falling back to local storefront media:", error);

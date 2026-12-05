@@ -63,50 +63,39 @@ export function Hero() {
           </motion.div>
         </AnimatePresence>
         {/* Soft elegant text gradient to ensure readability while preserving image clarity */}
-        <div className="absolute inset-0 bg-gradient-to-r from-alabaster/90 via-alabaster/40 to-transparent w-full md:w-3/5 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-alabaster/90 via-alabaster/40 to-transparent w-full md:w-1/2 pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-t from-alabaster/40 via-transparent to-transparent pointer-events-none" />
       </div>
 
       {/* Content Container */}
-      <div className="relative mx-auto flex h-full max-w-7xl items-center px-6 md:px-12 z-10">
-        <div className="max-w-2xl text-left">
-          {/* Animated Header Badge */}
+      <div className="relative flex h-full w-full items-center px-5 sm:px-8 md:px-10 lg:px-12 z-10">
+        <div className="flex w-fit max-w-full flex-col items-center text-center">
+          {/* Small Centered Eyebrow */}
           <motion.span
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
-            className="inline-block text-[10px] font-semibold uppercase tracking-[0.25em] text-gold"
+            transition={{ duration: 0.8, delay: 0.15 }}
+            className="text-xs sm:text-sm md:text-base font-semibold uppercase tracking-[0.22em] text-obsidian/85"
           >
-            Jaipur Artisanal Craftsmanship
+            CURATED &amp; CREATED
           </motion.span>
 
           {/* Headline */}
           <motion.h1
             initial={{ opacity: 0, y: 25 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.4 }}
-            className="mt-4 font-serif text-4xl font-light leading-[1.15] tracking-wide text-obsidian sm:text-5xl md:text-6xl"
+            transition={{ duration: 0.8, delay: 0.25 }}
+            className="mt-2 font-serif text-xl font-normal uppercase leading-[1.2] tracking-[0.06em] text-obsidian sm:whitespace-nowrap sm:text-2xl md:text-[1.75rem] lg:text-[1.9rem]"
           >
-            Elegance Redefined <br />
-            by <span className="font-normal italic">Laxya</span>
+            CONTEMPORARY ETHNIC WEAR
           </motion.h1>
-
-          {/* Subtitle */}
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.6 }}
-            className="mt-6 max-w-lg text-sm font-semibold uppercase tracking-[0.2em] text-obsidian sm:text-base md:text-lg leading-relaxed"
-          >
-            SHOP NOW OR EXPLORE THE COLLECTION OR SHOP THE LATEST
-          </motion.p>
 
           {/* Dual CTAs */}
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.8 }}
-            className="mt-10 flex flex-wrap gap-4"
+            transition={{ duration: 0.8, delay: 0.4 }}
+            className="mt-8 flex flex-wrap justify-center gap-4"
           >
             <Button
               variant="gold"

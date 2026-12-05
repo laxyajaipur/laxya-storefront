@@ -8,10 +8,11 @@ import { useCartStore, getCartItemCount } from "@/stores/cart-store";
 import { useWishlistStore } from "@/stores/wishlist-store";
 import { useUIStore } from "@/stores/ui-store";
 
-import { useCatalogProducts, useStorefrontMedia } from "@/components/catalog-provider";
+import { useCatalogCategories, useCatalogProducts, useStorefrontMedia } from "@/components/catalog-provider";
 
 export function Header() {
   const products = useCatalogProducts();
+  const dynamicCategories = useCatalogCategories();
   const { logoUrl } = useStorefrontMedia();
   const router = useRouter();
   const pathname = usePathname();
@@ -99,12 +100,9 @@ export function Header() {
   };
 
   const shopCategories = [
-    { name: "Cotton Kurta Sets", value: "cotton-kurta-sets" },
-    { name: "Co-ord Sets", value: "co-ord-sets" },
-    { name: "Anarkalis", value: "anarkalis" },
-    { name: "Festive Sets", value: "festive-sets" },
-    { name: "Short Kurtis", value: "short-kurtis" },
-    { name: "Sharara sets", value: "sharara-sets" },
+    ...dynamicCategories
+      .filter((c) => c.value !== "new-arrivals")
+      .map((c) => ({ name: c.label, value: c.value })),
     { name: "All Products", value: "all" },
   ];
 

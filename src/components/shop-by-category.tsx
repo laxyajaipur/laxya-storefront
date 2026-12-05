@@ -4,14 +4,12 @@ import React from "react";
 import Image from "next/image";
 import { useCatalogProducts, useStorefrontMedia } from "@/components/catalog-provider";
 import { useUIStore } from "@/stores/ui-store";
-import { ArrowRight } from "lucide-react";
 
 interface CategoryItem {
   id: string;
   name: string;
   categoryValue: string;
   image: string;
-  subtitle: string;
 }
 
 const categoriesList: CategoryItem[] = [
@@ -20,28 +18,24 @@ const categoriesList: CategoryItem[] = [
     name: "Kurta Sets",
     categoryValue: "cotton-kurta-sets",
     image: "/products/LX-PCS-003-powder-blue-crepe-suit/01-front.JPG",
-    subtitle: "Pure Cotton & Silk Ensembles",
   },
   {
     id: "co-ord-sets",
     name: "Co-ord Sets",
     categoryValue: "co-ord-sets",
     image: "/products/LX-CPC-002-chinnon-printed-coord-set/front.jpg",
-    subtitle: "Modern Hand-Printed Silhouettes",
   },
   {
     id: "anarkalis",
     name: "Anarkalis",
     categoryValue: "anarkalis",
     image: "/products/LX-BHA-012-blue-handpainted-anarkali/front.jpg",
-    subtitle: "Regal Flowing Festive Wear",
   },
   {
     id: "festive-sets",
     name: "Festive Sets",
     categoryValue: "festive-sets",
     image: "/products/LX-SHR-001-shimmery-sharara-set/01-front.JPG",
-    subtitle: "Zari & Sharara Celebrations",
   },
 ];
 
@@ -78,10 +72,7 @@ export function ShopByCategory() {
       <div className="mx-auto max-w-7xl px-6 md:px-12">
         {/* Header Title */}
         <div className="flex flex-col items-center text-center mb-12">
-          <span className="text-[10px] font-bold uppercase tracking-[0.25em] text-gold">
-            Handcrafted Taxonomies
-          </span>
-          <h2 className="mt-3 font-serif text-3xl font-light tracking-wide text-obsidian sm:text-4xl md:text-5xl">
+          <h2 className="font-serif text-3xl font-light tracking-wide text-obsidian sm:text-4xl md:text-5xl">
             Shop by Category
           </h2>
           <p className="mt-3 max-w-md text-xs sm:text-sm leading-relaxed tracking-wider text-obsidian/85 font-medium">
@@ -111,21 +102,9 @@ export function ShopByCategory() {
                 
                 {/* Content Overlay */}
                 <div className="absolute inset-x-0 bottom-0 p-5 flex flex-col items-start justify-end text-white">
-                  <span className="text-[9px] uppercase tracking-[0.2em] text-gold/90 font-medium">
-                    Category
-                  </span>
-                  <h3 className="font-serif text-lg md:text-xl font-light tracking-wide mt-1 text-white group-hover:text-amber-100 transition-colors">
+                  <h3 className="inline-block font-serif text-lg md:text-xl font-light tracking-wide text-white transition-all duration-300 group-hover:bg-white/95 group-hover:px-3 group-hover:py-1 group-hover:text-gold group-hover:font-medium">
                     {cat.name}
                   </h3>
-                  <p className="text-[11px] text-white/70 tracking-wider mt-1 line-clamp-1">
-                    {cat.subtitle}
-                  </p>
-                  
-                  {/* Subtle Action Arrow */}
-                  <div className="mt-3 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] text-gold opacity-90 group-hover:translate-x-1 transition-transform">
-                    <span>Explore</span>
-                    <ArrowRight className="h-3 w-3" />
-                  </div>
                 </div>
               </div>
             </div>

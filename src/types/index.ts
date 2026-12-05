@@ -11,7 +11,13 @@ export type ProductCategory =
   | "festive-sets"
   | "short-kurtis"
   | "sharara-sets"
-  | "wishlist";
+  | "wishlist"
+  | (string & {});
+
+export interface CategoryTab {
+  value: string;
+  label: string;
+}
 
 
 export interface Product {
@@ -20,6 +26,7 @@ export interface Product {
   sku?: string;
   name: string;
   description: string;
+  descriptionHtml?: string;
   priceUSD: number;
   category: ProductCategory[];
   badge?: string;
@@ -96,4 +103,5 @@ export interface StorefrontMedia {
   heroSlides: HeroSlide[];
   lookbookImageUrl: string;
   categoryImages: Record<string, string>;
+  collections: CategoryTab[];
 }
