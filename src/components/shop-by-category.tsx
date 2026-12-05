@@ -75,9 +75,6 @@ export function ShopByCategory() {
           <h2 className="font-serif text-3xl font-light tracking-wide text-obsidian sm:text-4xl md:text-5xl">
             Shop by Category
           </h2>
-          <p className="mt-3 max-w-md text-xs sm:text-sm leading-relaxed tracking-wider text-obsidian/85 font-medium">
-            Explore curated Jaipur ensembles by silhouette and occasion.
-          </p>
         </div>
 
         {/* Categories Grid */}
