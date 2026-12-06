@@ -14,8 +14,19 @@ export const EXCHANGE_RATES: Record<Currency, number> = {
   GBP: 0.79 / 83.5,
 };
 
-export const FREE_SHIPPING_THRESHOLD_USD = 1999;
-export const STANDARD_SHIPPING_RATE_INR = 399;
+export const FREE_SHIPPING_THRESHOLD_USD = 0;
+export const STANDARD_SHIPPING_RATE_INR = 0;
+
+export function calculateShippingBaseAmount(subtotalBase: number): number {
+  if (
+    FREE_SHIPPING_THRESHOLD_USD <= 0 ||
+    subtotalBase >= FREE_SHIPPING_THRESHOLD_USD ||
+    subtotalBase <= 0
+  ) {
+    return 0;
+  }
+  return STANDARD_SHIPPING_RATE_INR;
+}
 
 export function convertFromUSD(amountUSD: number, currency: Currency): number {
   return amountUSD * EXCHANGE_RATES[currency];

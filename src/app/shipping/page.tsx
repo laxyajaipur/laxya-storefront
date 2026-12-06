@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
-import { ArrowLeft, Truck, Clock, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Truck, Clock, ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Shipping & Delivery Policy — LAXYA",
@@ -34,7 +34,7 @@ export default function ShippingPage() {
               Shipping &amp; Delivery Policy
             </h1>
             <p className="mt-3 text-xs uppercase tracking-widest text-obsidian/60">
-              Last Updated: October 2026
+              Last Updated: December 2026
             </p>
           </div>
 
@@ -55,7 +55,7 @@ export default function ShippingPage() {
             <div className="bg-white border border-obsidian/10 p-5 rounded-sm">
               <ShieldCheck className="h-5 w-5 text-gold mb-2.5" />
               <h3 className="text-xs uppercase tracking-wider font-semibold text-obsidian">Reliable Couriers</h3>
-              <p className="text-xs text-obsidian/70 mt-1">Shipped via reputed express carriers with live SMS/email tracking.</p>
+              <p className="text-xs text-obsidian/70 mt-1">Shipped via DTDC &amp; trusted express courier partners with live SMS/email tracking.</p>
             </div>
           </div>
 
@@ -69,8 +69,8 @@ export default function ShippingPage() {
                 At <span className="font-semibold text-obsidian">LAXYA</span> (operated by <span className="font-semibold text-obsidian">KHUSHI SAINI</span>), each garment is inspected, hand-folded, and packaged with care in our Jaipur atelier before dispatch. We ship across India to over 25,000+ pin codes.
               </p>
               <ul className="list-disc list-inside mt-2.5 space-y-1.5 text-obsidian/75">
-                <li><strong className="text-obsidian">Prepaid Orders:</strong> Enjoy complimentary standard express shipping across India on prepaid orders placed via Cashfree (UPI, Cards, Net Banking).</li>
-                <li><strong className="text-obsidian">Cash on Delivery (COD):</strong> COD is available on select serviceable pin codes. A nominal convenience fee may apply at checkout.</li>
+                <li><strong className="text-obsidian">Prepaid Orders (Free Shipping):</strong> Enjoy complimentary standard shipping across India on all prepaid orders placed via UPI, Cards, or Net Banking.</li>
+                <li><strong className="text-obsidian">Cash on Delivery (COD):</strong> Available across serviceable pin codes in India with a flat ₹99 COD shipping &amp; handling charge selected at checkout.</li>
               </ul>
             </section>
 
@@ -79,7 +79,7 @@ export default function ShippingPage() {
                 2. Order Tracking
               </h2>
               <p>
-                As soon as your package is dispatched, you will receive an automated notification via email and/or SMS containing your Airway Bill (AWB) tracking number and a direct tracking link to follow your shipment in real-time.
+                As soon as your package is dispatched via DTDC or our express logistics partner, you will receive an automated notification via email and/or SMS containing your Airway Bill (AWB) tracking number and a direct tracking link to follow your shipment in real-time.
               </p>
             </section>
 

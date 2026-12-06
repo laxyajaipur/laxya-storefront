@@ -6,7 +6,12 @@ import { useCartStore } from "@/stores/cart-store";
 import { useCurrencyStore } from "@/stores/currency-store";
 import { useCartTotals } from "@/hooks/use-cart-totals";
 import { useCatalogProducts } from "@/components/catalog-provider";
-import { formatPrice, getProductPrice, CURRENCY_SYMBOLS } from "@/lib/currency";
+import {
+  formatPrice,
+  FREE_SHIPPING_THRESHOLD_USD,
+  getProductPrice,
+  CURRENCY_SYMBOLS,
+} from "@/lib/currency";
 import { validatePromoCode } from "@/lib/promo-codes";
 import { buildShopifyCheckoutUrl, createShopifyCheckoutSession } from "@/lib/shopify";
 import { Minus, Plus, Trash2, Tag, ShieldCheck, ShoppingBag, X, Loader2 } from "lucide-react";
@@ -33,7 +38,6 @@ export function CartDrawer() {
     freeShippingRemainingUSD,
     subtotal,
     discount,
-    shipping,
     total,
   } = useCartTotals();
 
@@ -90,8 +94,8 @@ export function CartDrawer() {
           </div>
         </div>
 
-        {/* Progress Bar for Free Shipping */}
-        {items.length > 0 && (
+        {/* Progress Bar for Free Shipping (shown only when a minimum threshold exists) */}
+        {items.length > 0 && FREE_SHIPPING_THRESHOLD_USD > 0 && (
           <div className="bg-alabaster px-6 py-4 border-b border-obsidian/5 shrink-0">
             {freeShippingRemainingUSD > 0 ? (
               <p className="text-xs text-obsidian/75 tracking-wide">
@@ -255,16 +259,6 @@ export function CartDrawer() {
                   <span>-{symbol}{discount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                 </div>
               )}
-              <div className="flex justify-between">
-                <span>Shipping</span>
-                <span>
-                  {shipping === 0 ? (
-                    <span className="text-gold uppercase tracking-wider font-semibold">Free</span>
-                  ) : (
-                    `${symbol}${shipping.toLocaleString(undefined, { minimumFractionDigits: 2 })}`
-                  )}
-                </span>
-              </div>
               <div className="border-t border-obsidian/5 pt-3 flex justify-between text-sm font-semibold text-obsidian">
                 <span>Total</span>
                 <span>{symbol}{total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
@@ -289,7 +283,7 @@ export function CartDrawer() {
                 )}
               </button>
               <p className="text-[9px] text-center text-obsidian/45 tracking-widest uppercase">
-                Instant UPI, Cards & Cash on Delivery • Powered by Shopify
+                Free Prepaid Shipping • ₹99 on COD • Calculated at Checkout
               </p>
             </div>
           </div>

@@ -368,7 +368,9 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
 
             {/* Guarantees */}
             <p className="text-[10px] text-center text-obsidian/45 tracking-wider mt-4">
-              Complimentary shipping on orders {formatPrice(FREE_SHIPPING_THRESHOLD_USD, currency)}+. 30-day returns.
+              {FREE_SHIPPING_THRESHOLD_USD <= 0
+                ? "Free shipping on prepaid orders. 30-day returns."
+                : `Complimentary shipping on orders ${formatPrice(FREE_SHIPPING_THRESHOLD_USD, currency)}+. 30-day returns.`}
             </p>
           </div>
         </div>
