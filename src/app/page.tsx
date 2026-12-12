@@ -1,4 +1,5 @@
 import React from "react";
+import { AnnouncementBar } from "@/components/announcement-bar";
 import { Header } from "@/components/header";
 import { Hero } from "@/components/hero";
 import { ShopByCategory } from "@/components/shop-by-category";
@@ -18,7 +19,10 @@ export default function Home() {
       <Header />
 
       {/* Main Page Layout */}
-      <main className="flex-1 pt-20">
+      <main className="flex-1 pt-[77px] md:pt-[73px]">
+        {/* Free Prepaid Shipping Running Bar */}
+        <AnnouncementBar />
+
         {/* Hero Showcase */}
         <Hero />
 
