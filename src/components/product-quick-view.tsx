@@ -47,6 +47,7 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
   const product = useCatalogProductById(productId);
 
   const addItem = useCartStore((state) => state.addItem);
+  const cartItems = useCartStore((state) => state.items);
   const openCart = useCartStore((state) => state.openCart);
   const currency = useCurrencyStore((state) => state.currency);
   const toggleWishlist = useWishlistStore((state) => state.toggleItem);
@@ -93,12 +94,20 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isFullscreen, product, currentImageIndex]);
 
+  const selectedSizeStock = product.sizeInventory?.[selectedSize];
   const isSelectedSizeInStock =
-    product.inStock && (product.sizeAvailability?.[selectedSize] ?? true);
+    product.inStock &&
+    (product.sizeAvailability?.[selectedSize] ?? true) &&
+    (selectedSizeStock === undefined || selectedSizeStock > 0);
+  const inCartForSize =
+    cartItems.find((item) => item.productId === product.id && item.size === selectedSize)
+      ?.quantity ?? 0;
+  const canAddMore =
+    selectedSizeStock === undefined || inCartForSize < selectedSizeStock;
 
   const handleAddToCart = () => {
-    if (!selectedSize || !isSelectedSizeInStock) return;
-    addItem(product.id, selectedSize);
+    if (!selectedSize || !isSelectedSizeInStock || !canAddMore) return;
+    addItem(product.id, selectedSize, selectedSizeStock);
     setAdded(true);
     setTimeout(() => {
       setAdded(false);
@@ -245,7 +254,17 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
             {/* Size Selector */}
             <div>
               <div className="flex justify-between items-center text-xs uppercase tracking-wider mb-2.5">
-                <span className="font-medium text-obsidian/85">Select Size</span>
+                <div className="flex items-center gap-2.5">
+                  <span className="font-medium text-obsidian/85">Select Size</span>
+                  {isSelectedSizeInStock &&
+                    selectedSizeStock !== undefined &&
+                    selectedSizeStock > 0 &&
+                    selectedSizeStock <= 5 && (
+                      <span className="text-[10px] font-semibold tracking-wider text-gold">
+                        Only {selectedSizeStock} left
+                      </span>
+                    )}
+                </div>
                 <button
                   type="button"
                   onClick={() => setIsSizeGuideOpen(true)}
@@ -335,19 +354,21 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
               <Button
                 variant="dark"
                 onClick={handleAddToCart}
-                disabled={!isSelectedSizeInStock || added}
+                disabled={!isSelectedSizeInStock || !canAddMore || added}
                 className="flex-1 h-12 uppercase tracking-[0.2em]"
               >
                 {added ? (
                   <span className="flex items-center justify-center gap-2">
                     <Check className="h-4 w-4" /> Added to Cart
                   </span>
-                ) : isSelectedSizeInStock ? (
+                ) : !isSelectedSizeInStock ? (
+                  "Out of Stock"
+                ) : !canAddMore ? (
+                  `Max Stock in Cart (${selectedSizeStock})`
+                ) : (
                   <span className="flex items-center justify-center gap-2">
                     <ShoppingBag className="h-4 w-4" /> Add to Cart
                   </span>
-                ) : (
-                  "Out of Stock"
                 )}
               </Button>
               

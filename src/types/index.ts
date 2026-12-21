@@ -35,6 +35,7 @@ export interface Product {
   inStock: boolean;
   shopifyVariantMap?: Record<string, string>;
   sizeAvailability?: Record<string, boolean>;
+  sizeInventory?: Record<string, number>;
   sizePrices?: Record<string, number>;
 }
 

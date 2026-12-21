@@ -584,7 +584,7 @@ For concierge support, please reach out to concierge@laxya.co
 
 // Subcomponent to extract totals easily
 function RenderTotalsPanel({ symbol }: { symbol: string }) {
-  const { subtotal, discount, shipping, total } = useCartTotals();
+  const { subtotal, discount, isAutoDiscount, shipping, total } = useCartTotals();
   const discountPercent = useCartStore((state) => state.discountPercent);
   return (
     <>
@@ -592,9 +592,9 @@ function RenderTotalsPanel({ symbol }: { symbol: string }) {
         <span>Subtotal</span>
         <span>{symbol}{subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
       </div>
-      {discountPercent > 0 && (
+      {discount > 0 && (
         <div className="flex justify-between text-gold">
-          <span>Discount ({discountPercent}%)</span>
+          <span>{isAutoDiscount ? "Order Discount" : `Discount (${discountPercent}%)`}</span>
           <span>-{symbol}{discount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
         </div>
       )}

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Truck } from "lucide-react";
 
 const ANNOUNCEMENTS = [
+  "Flat ₹100 Off (Up to ₹1,499) • ₹150 Off Above ₹1,499",
   "Free Shipping on All Prepaid Orders",
   "Express Delivery Across India",
   "Premium Ethnic Wear",

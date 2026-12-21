@@ -12,6 +12,7 @@ import {
   lookbookImage as fallbackLookbookImage,
   products as fallbackProducts,
 } from "@/data/products";
+import { fetchAdminVariantInventoryMap } from "@/lib/shopify-admin";
 
 const SHOPIFY_STORE_DOMAIN =
   process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN || "1tbkg0-f9.myshopify.com";
@@ -230,25 +231,35 @@ function findLocalMatch(node: ShopifyProductNode): Product | undefined {
   });
 }
 
-function mapShopifyProduct(node: ShopifyProductNode): Product {
+function mapShopifyProduct(
+  node: ShopifyProductNode,
+  adminInventoryMap: Map<string, number> = new Map(),
+): Product {
   const localMatch = findLocalMatch(node);
   const variants = node.variants.edges.map((e) => e.node);
 
   const sizes: string[] = [];
   const shopifyVariantMap: Record<string, string> = {};
   const sizeAvailability: Record<string, boolean> = {};
+  const sizeInventory: Record<string, number> = {};
   const sizePrices: Record<string, number> = {};
 
   for (const variant of variants) {
     const size = extractVariantSize(variant);
     const variantNumericId = extractNumericId(variant.id);
     const variantPrice = toBaseAmount(variant.price.amount, variant.price.currencyCode);
+    const trackedStock = adminInventoryMap.get(variantNumericId);
 
     if (!sizes.includes(size)) {
       sizes.push(size);
     }
     shopifyVariantMap[size] = variantNumericId;
-    sizeAvailability[size] = Boolean(variant.availableForSale);
+    if (trackedStock !== undefined) {
+      sizeInventory[size] = trackedStock;
+    }
+    sizeAvailability[size] = Boolean(
+      variant.availableForSale && (trackedStock === undefined || trackedStock > 0),
+    );
     if (variantPrice > 0) {
       sizePrices[size] = variantPrice;
     }
@@ -267,7 +278,12 @@ function mapShopifyProduct(node: ShopifyProductNode): Product {
   const primarySku = extractSkuPrefix(variants[0]?.sku) || localMatch?.sku;
 
   const hasAvailableVariant =
-    variants.length > 0 ? variants.some((v) => v.availableForSale) : node.availableForSale;
+    variants.length > 0
+      ? variants.some((v) => {
+          const trackedStock = adminInventoryMap.get(extractNumericId(v.id));
+          return v.availableForSale && (trackedStock === undefined || trackedStock > 0);
+        })
+      : node.availableForSale;
 
   return {
     id: localMatch?.id || node.handle,
@@ -284,6 +300,7 @@ function mapShopifyProduct(node: ShopifyProductNode): Product {
     inStock: Boolean(node.availableForSale && hasAvailableVariant),
     shopifyVariantMap,
     sizeAvailability,
+    ...(Object.keys(sizeInventory).length > 0 ? { sizeInventory } : {}),
     sizePrices,
   };
 }
@@ -401,6 +418,10 @@ export async function fetchShopifyProducts(): Promise<Product[]> {
           },
         };
 
+  const adminInventoryPromise = fetchAdminVariantInventoryMap().catch(
+    () => new Map<string, number>(),
+  );
+
   while (hasNextPage && pageCount < 10) {
     pageCount += 1;
     const response: Response = await fetch(
@@ -429,10 +450,11 @@ export async function fetchShopifyProducts(): Promise<Product[]> {
       throw new Error(json.errors[0]?.message || "Shopify GraphQL error");
     }
 
+    const adminInventoryMap = await adminInventoryPromise;
     const connection = json.data?.products;
     const edges = connection?.edges || [];
     for (const edge of edges) {
-      allProducts.push(mapShopifyProduct(edge.node));
+      allProducts.push(mapShopifyProduct(edge.node, adminInventoryMap));
     }
 
     hasNextPage = Boolean(connection?.pageInfo?.hasNextPage);

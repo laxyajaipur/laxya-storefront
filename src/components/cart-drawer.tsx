@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useCartStore } from "@/stores/cart-store";
 import { useCurrencyStore } from "@/stores/currency-store";
@@ -8,84 +8,213 @@ import { useCartTotals } from "@/hooks/use-cart-totals";
 import { useCatalogProducts } from "@/components/catalog-provider";
 import {
   formatPrice,
-  FREE_SHIPPING_THRESHOLD_USD,
   getProductPrice,
   CURRENCY_SYMBOLS,
+  TIER1_DISCOUNT_AMOUNT_INR,
+  TIER2_DISCOUNT_AMOUNT_INR,
 } from "@/lib/currency";
-import { validatePromoCode } from "@/lib/promo-codes";
 import { buildShopifyCheckoutUrl, createShopifyCheckoutSession } from "@/lib/shopify";
-import { Minus, Plus, Trash2, Tag, ShieldCheck, ShoppingBag, X, Loader2 } from "lucide-react";
+import type { Product } from "@/types";
+import {
+  Minus,
+  Plus,
+  Trash2,
+  Tag,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+} from "lucide-react";
 import Image from "next/image";
 
 export function CartDrawer() {
   const products = useCatalogProducts();
   const isOpen = useCartStore((state) => state.isOpen);
   const closeCart = useCartStore((state) => state.closeCart);
-  const openCheckout = useCartStore((state) => state.openCheckout);
   const items = useCartStore((state) => state.items);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const removeItem = useCartStore((state) => state.removeItem);
-  const promoCode = useCartStore((state) => state.promoCode);
-  const discountPercent = useCartStore((state) => state.discountPercent);
-  const applyPromo = useCartStore((state) => state.applyPromo);
-  const clearPromo = useCartStore((state) => state.clearPromo);
   const setShopifyCartId = useCartStore((state) => state.setShopifyCartId);
 
   const currency = useCurrencyStore((state) => state.currency);
 
   const {
-    freeShippingProgress,
-    freeShippingRemainingUSD,
+    autoDiscountUSD,
+    nextTierRemainingUSD,
+    nextTierAmountUSD,
+    nextTierProgress,
     subtotal,
     discount,
     total,
   } = useCartTotals();
 
-  const [promoInput, setPromoInput] = useState("");
-  const [promoError, setPromoError] = useState("");
-  const [promoSuccess, setPromoSuccess] = useState("");
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [liveInventory, setLiveInventory] = useState<Record<string, number>>({});
+  const [stockNotice, setStockNotice] = useState<string | null>(null);
+
+  const getMaxStockForItem = useCallback(
+    (product: Product | undefined, size: string, inventoryOverride?: Record<string, number>) => {
+      if (!product) return undefined;
+      const variantId =
+        product.shopifyVariantMap?.[size] || product.shopifyVariantMap?.[size.toUpperCase()];
+      const source = inventoryOverride ?? liveInventory;
+      if (variantId && typeof source[variantId] === "number") {
+        return source[variantId];
+      }
+      return product.sizeInventory?.[size];
+    },
+    [liveInventory],
+  );
+
+  const syncCartWithLiveStock = useCallback(async () => {
+    if (items.length === 0) return false;
+
+    const variantIds = items
+      .map((item) => {
+        const product = products.find((p) => p.id === item.productId);
+        return (
+          product?.shopifyVariantMap?.[item.size] ||
+          product?.shopifyVariantMap?.[item.size.toUpperCase()]
+        );
+      })
+      .filter((id): id is string => Boolean(id));
+
+    let fetchedInventory: Record<string, number> = {};
+    if (variantIds.length > 0) {
+      try {
+        const res = await fetch("/api/shopify/stock-check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ variantIds }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { inventory?: Record<string, number> };
+          if (data.inventory) {
+            fetchedInventory = data.inventory;
+            setLiveInventory((prev) => ({ ...prev, ...data.inventory }));
+          }
+        }
+      } catch {
+        // Fall back gracefully to server-synced product inventory
+      }
+    }
+
+    let adjusted = false;
+    for (const item of items) {
+      const product = products.find((p) => p.id === item.productId);
+      const maxStock = getMaxStockForItem(product, item.size, {
+        ...liveInventory,
+        ...fetchedInventory,
+      });
+      if (maxStock !== undefined && item.quantity > maxStock) {
+        updateQuantity(item.productId, item.size, maxStock, maxStock);
+        adjusted = true;
+      }
+    }
+
+    if (adjusted) {
+      setStockNotice("Cart quantity was updated to match available stock.");
+    }
+    return adjusted;
+  }, [items, products, liveInventory, getMaxStockForItem, updateQuantity]);
+
+  useEffect(() => {
+    if (!isOpen || items.length === 0) return;
+
+    const variantIds = items
+      .map((item) => {
+        const product = products.find((p) => p.id === item.productId);
+        return (
+          product?.shopifyVariantMap?.[item.size] ||
+          product?.shopifyVariantMap?.[item.size.toUpperCase()]
+        );
+      })
+      .filter((id): id is string => Boolean(id));
+
+    if (variantIds.length === 0) return;
+
+    let cancelled = false;
+    fetch("/api/shopify/stock-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ variantIds }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { inventory?: Record<string, number> } | null) => {
+        if (cancelled || !data?.inventory) return;
+        const nextInv = data.inventory;
+        setLiveInventory((prev) => ({ ...prev, ...nextInv }));
+
+        const latestItems = useCartStore.getState().items;
+        let adjusted = false;
+        for (const item of latestItems) {
+          const product = products.find((p) => p.id === item.productId);
+          const variantId =
+            product?.shopifyVariantMap?.[item.size] ||
+            product?.shopifyVariantMap?.[item.size.toUpperCase()];
+          const maxStock =
+            variantId && typeof nextInv[variantId] === "number"
+              ? nextInv[variantId]
+              : product?.sizeInventory?.[item.size];
+
+          if (maxStock !== undefined && item.quantity > maxStock) {
+            updateQuantity(item.productId, item.size, maxStock, maxStock);
+            adjusted = true;
+          }
+        }
+
+        if (adjusted) {
+          setStockNotice("Cart quantity was updated to match available stock.");
+        }
+      })
+      .catch(() => {
+        // Ignore transient network errors and rely on synced catalog stock
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   const handleShopifyCheckout = async () => {
     setIsCheckingOut(true);
     try {
-      const { checkoutUrl, cartId } = await createShopifyCheckoutSession(items);
+      const wasAdjusted = await syncCartWithLiveStock();
+      if (wasAdjusted) {
+        setIsCheckingOut(false);
+        return;
+      }
+      const latestItems = useCartStore.getState().items;
+      const { checkoutUrl, cartId } = await createShopifyCheckoutSession(latestItems);
       setShopifyCartId(cartId);
       window.location.href = checkoutUrl;
     } catch {
-      window.location.href = buildShopifyCheckoutUrl(items);
+      window.location.href = buildShopifyCheckoutUrl(useCartStore.getState().items);
     }
   };
 
-  const handleApplyPromo = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPromoError("");
-    setPromoSuccess("");
-
-    if (!promoInput.trim()) return;
-
-    const result = validatePromoCode(promoInput);
-    if (result.valid) {
-      applyPromo(result.code, result.discountPercent);
-      setPromoSuccess(result.message);
-      setPromoInput("");
-    } else {
-      setPromoError(result.message);
-    }
+  const handleCloseCart = () => {
+    setStockNotice(null);
+    closeCart();
   };
 
-  const handleRemovePromo = () => {
-    clearPromo();
-    setPromoSuccess("");
-    setPromoError("");
+  const handleAddMoreItems = () => {
+    handleCloseCart();
+    const gallery = document.getElementById("gallery");
+    if (gallery) {
+      gallery.scrollIntoView({ behavior: "smooth" });
+    }
   };
 
   const symbol = CURRENCY_SYMBOLS[currency];
+  const isMaxDiscountUnlocked = items.length > 0 && nextTierRemainingUSD <= 0;
 
   return (
-    <Sheet open={isOpen} onOpenChange={(open) => !open && closeCart()}>
+    <Sheet open={isOpen} onOpenChange={(open) => !open && handleCloseCart()}>
       <SheetContent className="flex flex-col h-full bg-white max-w-md w-full border-none">
-        
         {/* Header */}
         <div className="flex items-center justify-between border-b border-obsidian/5 p-6 shrink-0 pr-14">
           <div className="flex items-center gap-2">
@@ -94,24 +223,79 @@ export function CartDrawer() {
           </div>
         </div>
 
-        {/* Progress Bar for Free Shipping (shown only when a minimum threshold exists) */}
-        {items.length > 0 && FREE_SHIPPING_THRESHOLD_USD > 0 && (
-          <div className="bg-alabaster px-6 py-4 border-b border-obsidian/5 shrink-0">
-            {freeShippingRemainingUSD > 0 ? (
-              <p className="text-xs text-obsidian/75 tracking-wide">
-                You are only <span className="font-medium text-gold">{formatPrice(freeShippingRemainingUSD, currency)}</span> away from complimentary shipping.
+        {/* Highlighted Tiered Discount & Upsell Banner */}
+        {items.length > 0 && (
+          <div className="bg-gold/[0.06] px-6 py-4 border-b border-gold/15 shrink-0">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="inline-flex items-center gap-1.5 rounded-xs bg-gold px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-alabaster">
+                {isMaxDiscountUnlocked ? (
+                  <CheckCircle2 className="h-3 w-3" />
+                ) : (
+                  <Sparkles className="h-3 w-3" />
+                )}
+                {isMaxDiscountUnlocked
+                  ? `${formatPrice(autoDiscountUSD, currency)} Off Unlocked`
+                  : `${formatPrice(autoDiscountUSD, currency)} Off Applied`}
+              </span>
+              {!isMaxDiscountUnlocked && (
+                <button
+                  type="button"
+                  onClick={handleAddMoreItems}
+                  className="shrink-0 border border-gold/40 bg-white px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold hover:bg-gold hover:text-alabaster transition-colors cursor-pointer"
+                >
+                  + Add Item
+                </button>
+              )}
+            </div>
+
+            {nextTierRemainingUSD > 0 ? (
+              <p className="text-xs leading-snug text-obsidian/85">
+                Add{" "}
+                <span className="font-semibold text-gold">
+                  {formatPrice(nextTierRemainingUSD, currency)}
+                </span>{" "}
+                more to unlock{" "}
+                <span className="font-semibold text-obsidian">
+                  {formatPrice(nextTierAmountUSD, currency)} OFF
+                </span>{" "}
+                on your order.
               </p>
             ) : (
-              <p className="text-xs text-gold font-medium tracking-wide">
-                Your order qualifies for complimentary shipping.
+              <p className="text-xs text-obsidian/80 tracking-wide">
+                You&apos;re saving{" "}
+                <span className="font-semibold text-gold">
+                  {formatPrice(autoDiscountUSD, currency)}
+                </span>{" "}
+                on this order — applied at checkout.
               </p>
             )}
-            <div className="mt-2.5 h-1 w-full bg-obsidian/10 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gold transition-all duration-500 rounded-full"
-                style={{ width: `${freeShippingProgress}%` }}
-              />
+
+            {/* Visual Milestone Progress Bar */}
+            <div className="mt-3">
+              <div className="h-1.5 w-full bg-obsidian/10 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gold transition-all duration-500 rounded-full"
+                  style={{ width: `${nextTierProgress}%` }}
+                />
+              </div>
+              <div className="mt-1.5 flex items-center justify-between text-[9px] font-medium uppercase tracking-wider text-obsidian/55">
+                <span className="text-gold font-semibold">
+                  ✓ {formatPrice(TIER1_DISCOUNT_AMOUNT_INR, currency)} Off (₹1+)
+                </span>
+                <span className={isMaxDiscountUnlocked ? "text-gold font-semibold" : ""}>
+                  {isMaxDiscountUnlocked ? "✓ " : ""}
+                  {formatPrice(TIER2_DISCOUNT_AMOUNT_INR, currency)} Off (₹1,500+)
+                </span>
+              </div>
             </div>
+          </div>
+        )}
+
+        {/* Stock adjustment notice */}
+        {stockNotice && (
+          <div className="flex items-center gap-2 bg-amber-50 px-6 py-2.5 border-b border-amber-200 text-[11px] font-medium text-amber-900 shrink-0">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+            <span>{stockNotice}</span>
           </div>
         )}
 
@@ -122,11 +306,11 @@ export function CartDrawer() {
               <ShoppingBag className="h-12 w-12 text-obsidian/20 stroke-1 mb-4" />
               <p className="font-serif text-base text-obsidian/70">Your cart is empty</p>
               <p className="text-xs text-obsidian/45 max-w-[240px] mt-2 leading-relaxed">
-                Add beautiful garments from our curated collections to start building your look.
+                Add beautiful garments from our curated collections to enjoy flat ₹100–₹150 off automatically.
               </p>
               <button
                 onClick={closeCart}
-                className="mt-6 border border-obsidian bg-obsidian text-alabaster px-6 py-2.5 text-xs font-semibold uppercase tracking-widest hover:bg-gold hover:border-gold hover:text-obsidian transition-colors"
+                className="mt-6 border border-obsidian bg-obsidian text-alabaster px-6 py-2.5 text-xs font-semibold uppercase tracking-widest hover:bg-gold hover:border-gold hover:text-obsidian transition-colors cursor-pointer"
               >
                 Explore Works
               </button>
@@ -137,8 +321,14 @@ export function CartDrawer() {
                 const product = products.find((p) => p.id === item.productId);
                 if (!product) return null;
 
+                const maxStock = getMaxStockForItem(product, item.size);
+                const atMaxStock = maxStock !== undefined && item.quantity >= maxStock;
+
                 return (
-                  <div key={`${item.productId}-${item.size}-${idx}`} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+                  <div
+                    key={`${item.productId}-${item.size}-${idx}`}
+                    className="flex gap-4 py-4 first:pt-0 last:pb-0"
+                  >
                     {/* Item Image */}
                     <div className="relative h-24 w-18 shrink-0 overflow-hidden bg-alabaster border border-obsidian/5">
                       <Image
@@ -159,24 +349,33 @@ export function CartDrawer() {
                           </h4>
                           <button
                             onClick={() => removeItem(item.productId, item.size)}
-                            className="text-obsidian/40 hover:text-red-600 transition-colors"
+                            className="text-obsidian/40 hover:text-red-600 transition-colors cursor-pointer"
                             aria-label="Remove item"
                           >
                             <Trash2 className="h-4 w-4" strokeWidth={1.5} />
                           </button>
                         </div>
-                        <p className="text-[10px] text-obsidian/50 uppercase tracking-widest mt-1">
-                          Size: {item.size}
-                        </p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <p className="text-[10px] text-obsidian/50 uppercase tracking-widest">
+                            Size: {item.size}
+                          </p>
+                          {maxStock !== undefined && maxStock <= 5 && (
+                            <span className="text-[10px] font-medium text-gold">
+                              • {maxStock === 1 ? "Only 1 in stock" : `Only ${maxStock} left`}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       {/* Quantity Controls & Price */}
                       <div className="flex justify-between items-end mt-2">
-                        {/* +/- controllers */}
                         <div className="flex items-center border border-obsidian/10 bg-alabaster">
                           <button
-                            onClick={() => updateQuantity(item.productId, item.size, item.quantity - 1)}
-                            className="p-1.5 text-obsidian/60 hover:text-obsidian"
+                            onClick={() => {
+                              setStockNotice(null);
+                              updateQuantity(item.productId, item.size, item.quantity - 1, maxStock);
+                            }}
+                            className="p-1.5 text-obsidian/60 hover:text-obsidian cursor-pointer"
                             aria-label="Decrease quantity"
                           >
                             <Minus className="h-3 w-3" />
@@ -185,15 +384,24 @@ export function CartDrawer() {
                             {item.quantity}
                           </span>
                           <button
-                            onClick={() => updateQuantity(item.productId, item.size, item.quantity + 1)}
-                            className="p-1.5 text-obsidian/60 hover:text-obsidian"
+                            onClick={() => {
+                              if (atMaxStock) return;
+                              setStockNotice(null);
+                              updateQuantity(item.productId, item.size, item.quantity + 1, maxStock);
+                            }}
+                            disabled={atMaxStock}
+                            title={atMaxStock ? `Only ${maxStock} in stock` : "Increase quantity"}
+                            className={`p-1.5 transition-colors ${
+                              atMaxStock
+                                ? "text-obsidian/25 cursor-not-allowed"
+                                : "text-obsidian/60 hover:text-obsidian cursor-pointer"
+                            }`}
                             aria-label="Increase quantity"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
                         </div>
 
-                        {/* Converted Price display */}
                         <span className="text-xs font-semibold text-gold">
                           {formatPrice(getProductPrice(product, item.size) * item.quantity, currency)}
                         </span>
@@ -206,71 +414,64 @@ export function CartDrawer() {
           )}
         </div>
 
-        {/* Footer actions */}
+        {/* Footer Totals & Checkout */}
         {items.length > 0 && (
-          <div className="border-t border-obsidian/5 p-6 bg-alabaster shrink-0">
-            {/* Promo code area */}
-            <div className="mb-5">
-              {promoCode ? (
-                <div className="flex items-center justify-between border border-gold/30 bg-gold/5 px-3.5 py-2.5">
-                  <div className="flex items-center gap-2 text-gold">
-                    <Tag className="h-3.5 w-3.5" />
-                    <span className="text-xs uppercase font-semibold tracking-wider">
-                      {promoCode} ({discountPercent}% OFF)
-                    </span>
-                  </div>
-                  <button
-                    onClick={handleRemovePromo}
-                    className="text-[10px] uppercase font-semibold tracking-wider text-obsidian/50 hover:text-obsidian"
-                  >
-                    Remove
-                  </button>
-                </div>
-              ) : (
-                <form onSubmit={handleApplyPromo} className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Enter Promo Code"
-                    value={promoInput}
-                    onChange={(e) => setPromoInput(e.target.value)}
-                    className="h-10 border border-obsidian/10 bg-white px-3 text-xs uppercase tracking-widest text-obsidian flex-1 outline-none focus:border-gold"
-                  />
-                  <button
-                    type="submit"
-                    className="h-10 px-4 bg-obsidian text-alabaster text-xs uppercase tracking-widest font-semibold hover:bg-gold hover:text-obsidian transition-colors"
-                  >
-                    Apply
-                  </button>
-                </form>
-              )}
-              {promoError && <p className="text-[10px] text-red-600 mt-2 tracking-wide">{promoError}</p>}
-              {promoSuccess && <p className="text-[10px] text-gold mt-2 tracking-wide">{promoSuccess}</p>}
-            </div>
+          <div className="border-t border-obsidian/10 p-6 bg-alabaster shrink-0">
+            {/* Highlighted Discount Pill */}
+            {discount > 0 && (
+              <div className="mb-4 flex items-center justify-between border border-gold/25 bg-white px-3.5 py-2.5 shadow-2xs">
+                <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-gold">
+                  <Tag className="h-3.5 w-3.5" />
+                  Order Discount
+                </span>
+                <span className="text-xs font-bold text-gold">
+                  -{symbol}
+                  {discount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            )}
 
             {/* Calculations */}
-            <div className="space-y-2 text-xs text-obsidian/70">
+            <div className="space-y-2 text-xs text-obsidian/75">
               <div className="flex justify-between">
                 <span>Subtotal</span>
-                <span>{symbol}{subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                <span>
+                  {symbol}
+                  {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </span>
               </div>
-              {discountPercent > 0 && (
-                <div className="flex justify-between text-gold">
-                  <span>Discount ({discountPercent}%)</span>
-                  <span>-{symbol}{discount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+              {discount > 0 && (
+                <div className="flex justify-between text-gold font-medium">
+                  <span>Instant Savings</span>
+                  <span>
+                    -{symbol}
+                    {discount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </span>
                 </div>
               )}
-              <div className="border-t border-obsidian/5 pt-3 flex justify-between text-sm font-semibold text-obsidian">
+              <div className="border-t border-obsidian/10 pt-3 flex items-baseline justify-between text-sm font-semibold text-obsidian">
                 <span>Total</span>
-                <span>{symbol}{total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                <div className="flex items-baseline gap-2">
+                  {discount > 0 && (
+                    <span className="text-xs font-normal text-obsidian/45 line-through">
+                      {symbol}
+                      {subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </span>
+                  )}
+                  <span className="text-base font-bold text-obsidian">
+                    {symbol}
+                    {total.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
               </div>
             </div>
 
             {/* Checkout Actions */}
-            <div className="mt-6 space-y-3">
+            <div className="mt-5 space-y-3">
               <button
                 onClick={handleShopifyCheckout}
                 disabled={isCheckingOut}
-                className="w-full h-12 bg-obsidian text-alabaster text-xs font-semibold uppercase tracking-[0.2em] flex items-center justify-center gap-2 hover:bg-gold hover:text-obsidian transition-all shadow-md active:scale-[0.99] disabled:opacity-75 cursor-pointer"
+                className="w-full h-12 bg-obsidian text-alabaster text-xs font-semibold uppercase tracking-[0.2em] flex items-center justify-center gap-2 hover:bg-gold hover:text-alabaster transition-all shadow-md active:scale-[0.99] disabled:opacity-75 cursor-pointer"
               >
                 {isCheckingOut ? (
                   <>
@@ -282,7 +483,7 @@ export function CartDrawer() {
                   </>
                 )}
               </button>
-              <p className="text-[9px] text-center text-obsidian/45 tracking-widest uppercase">
+              <p className="text-[9px] text-center text-obsidian/50 tracking-widest uppercase">
                 Free Prepaid Shipping • ₹99 on COD • Calculated at Checkout
               </p>
             </div>

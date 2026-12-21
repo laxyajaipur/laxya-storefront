@@ -2,6 +2,7 @@
 
 import { useCatalogProducts } from "@/components/catalog-provider";
 import {
+  calculateOrderDiscountBase,
   calculateShippingBaseAmount,
   convertFromUSD,
   FREE_SHIPPING_THRESHOLD_USD,
@@ -22,8 +23,16 @@ export function useCartTotals() {
     return total + getProductPrice(product, item.size) * item.quantity;
   }, 0);
 
-  const discountUSD = subtotalUSD * (discountPercent / 100);
-  const taxableUSD = subtotalUSD - discountUSD;
+  const {
+    discountBase: discountUSD,
+    autoDiscountBase: autoDiscountUSD,
+    isAutoDiscount,
+    nextTierRemainingBase: nextTierRemainingUSD,
+    nextTierAmountBase: nextTierAmountUSD,
+    nextTierProgress,
+  } = calculateOrderDiscountBase(subtotalUSD, discountPercent);
+
+  const taxableUSD = Math.max(0, subtotalUSD - discountUSD);
   const taxUSD = 0;
   const shippingUSD = calculateShippingBaseAmount(subtotalUSD);
   const totalUSD = taxableUSD + taxUSD + shippingUSD;
@@ -36,6 +45,11 @@ export function useCartTotals() {
   return {
     subtotalUSD,
     discountUSD,
+    autoDiscountUSD,
+    isAutoDiscount,
+    nextTierRemainingUSD,
+    nextTierAmountUSD,
+    nextTierProgress,
     taxUSD,
     shippingUSD,
     totalUSD,
@@ -46,6 +60,7 @@ export function useCartTotals() {
         : Math.max(0, FREE_SHIPPING_THRESHOLD_USD - subtotalUSD),
     subtotal: convertFromUSD(subtotalUSD, currency),
     discount: convertFromUSD(discountUSD, currency),
+    autoDiscount: convertFromUSD(autoDiscountUSD, currency),
     tax: convertFromUSD(taxUSD, currency),
     shipping: convertFromUSD(shippingUSD, currency),
     total: convertFromUSD(totalUSD, currency),

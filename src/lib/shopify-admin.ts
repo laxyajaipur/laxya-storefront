@@ -458,3 +458,147 @@ export async function assignMissingSkusForProduct(
     assignedVariants,
   };
 }
+
+interface ShopifyAdminInventoryVariantNode {
+  id: string;
+  inventoryQuantity: number | null;
+  inventoryPolicy: "DENY" | "CONTINUE" | string | null;
+  inventoryItem?: {
+    tracked: boolean | null;
+  } | null;
+}
+
+function extractNumericVariantId(gid: string): string {
+  const parts = gid.split("/");
+  return parts[parts.length - 1] || gid;
+}
+
+function resolveAvailableStock(
+  variant: ShopifyAdminInventoryVariantNode,
+): number | undefined {
+  const tracked = variant.inventoryItem?.tracked !== false;
+  if (!tracked || variant.inventoryPolicy === "CONTINUE") {
+    return undefined;
+  }
+  if (typeof variant.inventoryQuantity !== "number") {
+    return undefined;
+  }
+  return Math.max(0, variant.inventoryQuantity);
+}
+
+/**
+ * Fetches variant-level available stock across the Shopify catalog via Admin API.
+ * Returns a map of numeric variantId -> max purchasable stock (omitted when untracked/unlimited).
+ */
+export async function fetchAdminVariantInventoryMap(): Promise<Map<string, number>> {
+  const stockMap = new Map<string, number>();
+  const { domain, token } = await getAdminAccessToken();
+
+  type InventoryPageResponse = {
+    products: {
+      pageInfo: { hasNextPage: boolean; endCursor: string | null };
+      nodes: Array<{
+        variants: {
+          nodes: ShopifyAdminInventoryVariantNode[];
+        };
+      }>;
+    };
+  };
+
+  let cursor: string | null = null;
+  let pageCount = 0;
+
+  while (pageCount < 10) {
+    pageCount += 1;
+    const data: InventoryPageResponse =
+      await adminGraphql<InventoryPageResponse>(
+        domain,
+        token,
+        `
+          query ListVariantInventory($cursor: String) {
+            products(first: 100, after: $cursor) {
+              pageInfo { hasNextPage endCursor }
+              nodes {
+                variants(first: 50) {
+                  nodes {
+                    id
+                    inventoryQuantity
+                    inventoryPolicy
+                    inventoryItem {
+                      tracked
+                    }
+                  }
+                }
+              }
+            }
+          }
+        `,
+        { cursor },
+      );
+
+    for (const product of data.products.nodes) {
+      for (const variant of product.variants.nodes) {
+        const available = resolveAvailableStock(variant);
+        if (available !== undefined) {
+          stockMap.set(extractNumericVariantId(variant.id), available);
+        }
+      }
+    }
+
+    if (!data.products.pageInfo.hasNextPage) break;
+    cursor = data.products.pageInfo.endCursor;
+  }
+
+  return stockMap;
+}
+
+/**
+ * Fetches live variant inventory for a specific set of numeric variant IDs.
+ */
+export async function fetchVariantStockByNumericIds(
+  variantNumericIds: string[],
+): Promise<Record<string, number>> {
+  const uniqueIds = Array.from(
+    new Set(variantNumericIds.map((id) => id.trim()).filter(Boolean)),
+  ).slice(0, 50);
+
+  if (uniqueIds.length === 0) return {};
+
+  const { domain, token } = await getAdminAccessToken();
+  const gids = uniqueIds.map((id) =>
+    id.startsWith("gid://") ? id : `gid://shopify/ProductVariant/${id}`,
+  );
+
+  const data = await adminGraphql<{
+    nodes: Array<ShopifyAdminInventoryVariantNode | null>;
+  }>(
+    domain,
+    token,
+    `
+      query CheckVariantStock($ids: [ID!]!) {
+        nodes(ids: $ids) {
+          ... on ProductVariant {
+            id
+            inventoryQuantity
+            inventoryPolicy
+            inventoryItem {
+              tracked
+            }
+          }
+        }
+      }
+    `,
+    { ids: gids },
+  );
+
+  const result: Record<string, number> = {};
+  for (const node of data.nodes) {
+    if (!node?.id) continue;
+    const available = resolveAvailableStock(node);
+    if (available !== undefined) {
+      result[extractNumericVariantId(node.id)] = available;
+    }
+  }
+
+  return result;
+}

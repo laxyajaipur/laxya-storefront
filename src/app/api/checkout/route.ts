@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSyncedProducts } from "@/lib/shopify-server";
 import { validatePromoCode } from "@/lib/promo-codes";
 import {
+  calculateOrderDiscountBase,
   calculateShippingBaseAmount,
   convertFromUSD,
   getProductPrice,
@@ -68,8 +69,11 @@ export async function POST(request: Request) {
       }
     }
 
-    const discountUSD = subtotalUSD * (discountPercent / 100);
-    const taxableUSD = subtotalUSD - discountUSD;
+    const { discountBase: discountUSD } = calculateOrderDiscountBase(
+      subtotalUSD,
+      discountPercent,
+    );
+    const taxableUSD = Math.max(0, subtotalUSD - discountUSD);
     const taxUSD = 0;
     const shippingUSD = calculateShippingBaseAmount(subtotalUSD);
     const totalUSD = taxableUSD + taxUSD + shippingUSD;

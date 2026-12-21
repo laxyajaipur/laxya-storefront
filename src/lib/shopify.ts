@@ -45,15 +45,20 @@ export interface ShopifyCheckoutSession {
  */
 export async function createShopifyCheckoutSession(
   items: CartItem[],
+  discountCodes?: string[],
 ): Promise<ShopifyCheckoutSession> {
   const lines = items.map((item) => ({
     merchandiseId: `gid://shopify/ProductVariant/${resolveVariantId(item)}`,
     quantity: item.quantity,
   }));
 
+  const normalizedCodes = (discountCodes || [])
+    .map((code) => code.trim())
+    .filter(Boolean);
+
   const query = `
-    mutation createCart($lines: [CartLineInput!]) {
-      cartCreate(input: { lines: $lines }) {
+    mutation createCart($input: CartInput!) {
+      cartCreate(input: $input) {
         cart {
           id
           checkoutUrl
@@ -75,7 +80,12 @@ export async function createShopifyCheckoutSession(
       },
       body: JSON.stringify({
         query,
-        variables: { lines },
+        variables: {
+          input: {
+            lines,
+            ...(normalizedCodes.length > 0 ? { discountCodes: normalizedCodes } : {}),
+          },
+        },
       }),
     });
 

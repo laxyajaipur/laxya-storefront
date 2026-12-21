@@ -11,9 +11,14 @@ interface CartState {
   shopifyCartId: string | null;
   isOpen: boolean;
   isCheckoutOpen: boolean;
-  addItem: (productId: string, size: string) => void;
+  addItem: (productId: string, size: string, maxQuantity?: number) => void;
   removeItem: (productId: string, size: string) => void;
-  updateQuantity: (productId: string, size: string, quantity: number) => void;
+  updateQuantity: (
+    productId: string,
+    size: string,
+    quantity: number,
+    maxQuantity?: number,
+  ) => void;
   applyPromo: (code: string, discountPercent: number) => void;
   clearPromo: () => void;
   setShopifyCartId: (cartId: string | null) => void;
@@ -38,17 +43,27 @@ export const useCartStore = create<CartState>()(
       isOpen: false,
       isCheckoutOpen: false,
 
-      addItem: (productId, size) => {
+      addItem: (productId, size, maxQuantity) => {
+        if (typeof maxQuantity === "number" && maxQuantity <= 0) {
+          return;
+        }
+
         const items = get().items;
         const existing = items.find(
           (item) => item.productId === productId && item.size === size,
         );
 
         if (existing) {
+          const targetQty = existing.quantity + 1;
+          const clampedQty =
+            typeof maxQuantity === "number"
+              ? Math.min(targetQty, maxQuantity)
+              : targetQty;
+
           set({
             items: items.map((item) =>
               item.productId === productId && item.size === size
-                ? { ...item, quantity: item.quantity + 1 }
+                ? { ...item, quantity: clampedQty }
                 : item,
             ),
             shopifyCartId: null,
@@ -73,8 +88,13 @@ export const useCartStore = create<CartState>()(
         });
       },
 
-      updateQuantity: (productId, size, quantity) => {
-        if (quantity <= 0) {
+      updateQuantity: (productId, size, quantity, maxQuantity) => {
+        const clampedQty =
+          typeof maxQuantity === "number"
+            ? Math.min(quantity, maxQuantity)
+            : quantity;
+
+        if (clampedQty <= 0) {
           get().removeItem(productId, size);
           return;
         }
@@ -82,7 +102,7 @@ export const useCartStore = create<CartState>()(
         set({
           items: get().items.map((item) =>
             item.productId === productId && item.size === size
-              ? { ...item, quantity }
+              ? { ...item, quantity: clampedQty }
               : item,
           ),
           shopifyCartId: null,
