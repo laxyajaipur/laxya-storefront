@@ -63,10 +63,46 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
   const [sizeUnit, setSizeUnit] = useState<"in" | "cm">("in");
   const [added, setAdded] = useState(false);
   const [mounted, setMounted] = useState<boolean>(false);
+  const [liveSizeInventory, setLiveSizeInventory] = useState<Record<string, number>>({});
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!product?.shopifyVariantMap) return;
+    const entries = Object.entries(product.shopifyVariantMap).filter(([, id]) =>
+      Boolean(id),
+    );
+    if (entries.length === 0) return;
+
+    let cancelled = false;
+    fetch("/api/shopify/stock-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ variantIds: entries.map(([, id]) => id) }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { inventory?: Record<string, number> } | null) => {
+        if (cancelled || !data?.inventory) return;
+        const mapped: Record<string, number> = {};
+        for (const [size, variantId] of entries) {
+          if (typeof data.inventory[variantId] === "number") {
+            mapped[size] = data.inventory[variantId];
+          }
+        }
+        if (Object.keys(mapped).length > 0) {
+          setLiveSizeInventory(mapped);
+        }
+      })
+      .catch(() => {
+        // Ignore transient network errors
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id, product?.shopifyVariantMap]);
 
   if (!product) return null;
 
@@ -94,7 +130,8 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isFullscreen, product, currentImageIndex]);
 
-  const selectedSizeStock = product.sizeInventory?.[selectedSize];
+  const selectedSizeStock =
+    liveSizeInventory[selectedSize] ?? product.sizeInventory?.[selectedSize];
   const isSelectedSizeInStock =
     product.inStock &&
     (product.sizeAvailability?.[selectedSize] ?? true) &&
@@ -275,7 +312,10 @@ function ProductQuickViewContent({ productId, onClose }: ProductQuickViewContent
               </div>
               <div className="flex flex-wrap gap-2">
                 {product.sizes.map((size) => {
-                  const sizeInStock = product.sizeAvailability?.[size] ?? product.inStock;
+                  const liveQty = liveSizeInventory[size];
+                  const sizeInStock =
+                    (product.sizeAvailability?.[size] ?? product.inStock) &&
+                    (liveQty === undefined || liveQty > 0);
                   return (
                     <button
                       key={size}
