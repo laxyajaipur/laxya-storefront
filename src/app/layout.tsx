@@ -16,9 +16,24 @@ const cormorant = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "LAXYA. — Women's Kurtis & Co-ord Sets | Launching Soon",
+  metadataBase: new URL("https://www.laxyajaipur.com"),
+  title: "LAXYA. — Women's Kurtis & Co-ord Sets",
   description:
-    "Premium Jaipur-crafted kurtis and co-ord sets for women. LAXYA unveils soon.",
+    "Premium Jaipur-crafted kurtis, suit sets, and co-ord sets for women.",
+  openGraph: {
+    title: "LAXYA. — Women's Kurtis & Co-ord Sets",
+    description:
+      "Premium Jaipur-crafted kurtis, suit sets, and co-ord sets for women.",
+    url: "https://www.laxyajaipur.com",
+    siteName: "LAXYA.",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "LAXYA. — Women's Kurtis & Co-ord Sets",
+    description:
+      "Premium Jaipur-crafted kurtis, suit sets, and co-ord sets for women.",
+  },
   icons: {
     icon: "/laxya-logo-transparent.png",
     shortcut: "/laxya-logo-transparent.png",
